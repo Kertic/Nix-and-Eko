@@ -13,8 +13,9 @@ namespace NixAndEko.Player
     /// <item>Aiming swaps in a drawn bow pointing along the shot, while her legs carry on.</item>
     /// <item>Her trim is lit for exactly as long as she holds Eko's arrow in the air. It snaps on and
     /// off with no fade, because the player is reading a state.</item>
-    /// <item>Catching Eko's shot plays the catch. Only the contact beat holds; everything after it can
-    /// be interrupted.</item>
+    /// <item>Catching Eko's shot plays the kit's catch: she reaches as it arrives, takes it facing the
+    /// way it came, and swings it up. Firing or landing cuts it short; merely aiming does not until
+    /// the arrow has been raised.</item>
     /// </list>
     /// </summary>
     [RequireComponent(typeof(SpriteRenderer))]
@@ -34,6 +35,10 @@ namespace NixAndEko.Player
         public bool scaleRunWithSpeed = true;
 
         const int ContactFrames = 3;
+        /// <summary>Contact, the swing back, and two frames with the arrow held high.</summary>
+        const int FlourishFrames = 8;
+        /// <summary>How long before contact she puts a hand out: two frames.</summary>
+        const float ReachTime = .16f;
         const float LooseTime = .16f;
 
         SpriteRenderer _sr;
@@ -41,6 +46,9 @@ namespace NixAndEko.Player
         float _t;                   // frames elapsed in the current clip
         bool _catching;             // the catch clip has not been interrupted yet
         bool _heldCatch;            // came down still holding a caught arrow
+        int _catchFacing = 1;       // towards the arrow, whatever she is aiming at
+        float _flourishEnd;         // when aiming may take her arms back
+        float _arrowIn;             // seconds until Eko's shot reaches her
         PlayerController.AnimState _last;
 
         // Gathering the phantom redraws every frame, so it reuses one texture.
@@ -49,6 +57,9 @@ namespace NixAndEko.Player
 
         /// <summary>True while her trim is lit: Eko's arrow in hand, off the ground.</summary>
         public bool Lit => bow != null && bow.HasBlueArrow && !player.Grounded;
+
+        /// <summary>The beat where the arrow lands in her hand.</summary>
+        public bool Contact => _catching && _clip == NixClip.Catch && _t < ContactFrames;
 
         void Awake()
         {
@@ -67,11 +78,15 @@ namespace NixAndEko.Player
         }
 
         /// <summary>Eko's shot just landed in her hand.</summary>
-        public void PlayCatch()
+        /// <param name="facing">Towards where it came from.</param>
+        /// <param name="frozenFor">Length of the hit-stop, which counts as part of the contact beat.</param>
+        public void PlayCatch(int facing, float frozenFor)
         {
             _catching = true;
+            _catchFacing = facing;
             _clip = NixClip.Catch;
-            _t = 0;
+            _t = frozenFor * NixSprites.Fps;
+            _flourishEnd = float.PositiveInfinity;
         }
 
         void Update()
@@ -83,6 +98,10 @@ namespace NixAndEko.Player
             // frozen locomotion state underneath says.
             if (player.ForceGhostPose) { _sr.sprite = NixSprites.Get(NixClip.Crouch, 0); return; }
 
+            _arrowIn = Arrow.TimeToCatch(player.Col, out Vector2 heading);
+            if (_arrowIn < ReachTime && !_catching)
+                _catchFacing = Mathf.Abs(heading.x) > .15f ? (heading.x > 0 ? -1 : 1) : player.Facing;
+
             NixClip clip = Choose(player.Anim);
             if (clip != _clip) { _clip = clip; _t = 0; }
             else _t += Time.deltaTime * FpsFor(clip);
@@ -91,19 +110,35 @@ namespace NixAndEko.Player
             NixLook look = Lit ? NixLook.Lit : NixLook.Normal;
             NixArms arms = NixArms.Clip;
             int step = 0;
-            bool contact = clip == NixClip.Catch && _t < ContactFrames;
-            if (bow != null && !contact && NixSprites.CanAim(clip))
+            bool flourish = clip == NixClip.Catch && _t < FlourishFrames;
+            if (!flourish && _flourishEnd > Time.time) _flourishEnd = Time.time;
+            if (bow != null && !Contact && NixSprites.CanAim(clip))
             {
                 if (Time.time - bow.LastFireTime < LooseTime) { arms = NixArms.Loosed; step = NixSprites.AimStep(bow.LastFireDirection, player.Facing); }
-                else if (bow.AimPose) { arms = NixArms.Drawn; step = NixSprites.AimStep(bow.AimDirection, player.Facing); }
+                else if (bow.AimPose && MayDraw(clip, flourish)) { arms = NixArms.Drawn; step = NixSprites.AimStep(bow.AimDirection, player.Facing); }
             }
             _sr.sprite = NixSprites.Get(clip, FrameFor(clip), look, arms, step);
+            // The root faces the aim; during the catch only the drawing turns to meet the arrow.
+            _sr.flipX = (flourish || clip == NixClip.Reach) && arms == NixArms.Clip && _catchFacing != player.Facing;
+        }
+
+        /// <summary>With a caught arrow in hand, only aim input made after the flourish draws the bow.
+        /// The mouse was moving a moment ago to aim Eko, and that must not cancel the catch.</summary>
+        bool MayDraw(NixClip clip, bool flourish)
+        {
+            if (flourish || clip == NixClip.CatchLand) return false;
+            return (clip != NixClip.Catch && clip != NixClip.CatchHold) || bow.LastAimInputTime > _flourishEnd;
         }
 
         // ------------------------------------------------------------------ choosing a clip
         NixClip Choose(PlayerController.AnimState state)
         {
             bool airborne = state == PlayerController.AnimState.Jump || state == PlayerController.AnimState.Fall;
+
+            bool gliding = state == PlayerController.AnimState.Glide;
+            if ((airborne || gliding) && !_catching && _arrowIn < ReachTime) return NixClip.Reach;
+            // A catch out of a glide still plays; the glide pose returns once the arrow is raised.
+            if (gliding && _catching && Lit && _t < FlourishFrames) { _heldCatch = true; return NixClip.Catch; }
 
             if (airborne && Lit)
             {
@@ -169,6 +204,7 @@ namespace NixAndEko.Player
                 case NixClip.Fall:
                     // Hang at the top, then the cloak lifts and flutters as she picks up speed.
                     return player.Velocity.y > -5f ? 0 : 1 + (int)(Time.time * 9f) % 2;
+                case NixClip.Reach: return _arrowIn > ReachTime / 2 ? 0 : 1;
                 case NixClip.StrikeSwing: case NixClip.StrikeThrust: case NixClip.StrikeOverhead:
                     return StrikeFrame(player.MeleeProgress);
                 case NixClip.Jump: case NixClip.Hurt: case NixClip.Land: case NixClip.Catch: case NixClip.CatchLand:

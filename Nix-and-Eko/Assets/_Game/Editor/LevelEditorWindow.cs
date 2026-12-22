@@ -184,11 +184,13 @@ namespace NixAndEko.EditorTools
             EditorGUI.BeginChangeCheck();
             Vector2 spawn = EditorGUILayout.Vector2Field(Labels.Spawn, _level.playerSpawn);
             float killY = EditorGUILayout.FloatField(Labels.KillY, _level.killY);
+            var biome = (NixAndEko.Art.BiomeId)EditorGUILayout.EnumPopup("Biome", _level.biome);
             if (EditorGUI.EndChangeCheck())
             {
                 Undo.RecordObject(_level, "Edit Level");
                 _level.playerSpawn = spawn;
                 _level.killY = killY;
+                _level.biome = biome;
                 Dirty();
             }
             EditorGUILayout.LabelField("Blocks", _level.blocks.Count.ToString());
@@ -304,6 +306,7 @@ namespace NixAndEko.EditorTools
             {
                 copy.playerSpawn = _level.playerSpawn;
                 copy.killY = _level.killY;
+                copy.biome = _level.biome;
                 copy.blocks = _level.blocks.Select(b => b.Clone()).ToList();
             }
 

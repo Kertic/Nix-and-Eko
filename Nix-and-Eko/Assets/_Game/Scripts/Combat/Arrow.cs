@@ -253,6 +253,29 @@ namespace NixAndEko.Combat
             return true;
         }
 
+        /// <summary>The way it is travelling.</summary>
+        public Vector2 Heading => _rb != null && _rb.linearVelocity.sqrMagnitude > 0.01f
+            ? _rb.linearVelocity.normalized : ekoAim;
+
+        /// <summary>Seconds until one of Eko's arrows reaches <paramref name="nixCol"/>, so she can put
+        /// a hand out for it. Infinity when nothing is on course.</summary>
+        public static float TimeToCatch(Collider2D nixCol, out Vector2 heading)
+        {
+            float best = float.PositiveInfinity;
+            heading = Vector2.zero;
+            foreach (Arrow a in Active)
+            {
+                if (a == null || nixCol == null || a._catchCol != nixCol || !a._catchArmed) continue;
+                Vector2 to = (Vector2)nixCol.bounds.center - a._rb.position, v = a._rb.linearVelocity;
+                float along = Vector2.Dot(to, v.normalized);
+                bool onCourse = a._homingTarget != null || (to - v.normalized * along).magnitude < 0.7f;
+                if (along <= 0f || !onCourse) continue;
+                float t = along / Mathf.Max(0.01f, v.magnitude);
+                if (t < best) { best = t; heading = v.normalized; }
+            }
+            return best;
+        }
+
         void HomingSteer()
         {
             // A chase that can't connect (target gone, or Nix out-running it) despawns instead of

@@ -25,10 +25,6 @@ namespace NixAndEko.Art
         public static readonly Color32[] Ember  = Ramp(0xff7a2f, 0xffb347, 0xffe08a);
         public static readonly Color32[] Spirit = Ramp(0x5fd8f5, 0xb4f3ff, 0xffffff);
 
-        static readonly float[] B4 = { 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5 };
-        /// <summary>4x4 Bayer threshold, 0..1. For sky seams and mist only — never sprites or tiles.</summary>
-        public static float Bayer(int x, int y) => B4[(y & 3) * 4 + (x & 3)] / 16f;
-
         public static Color Alpha(Color32 c, float a) { Color k = c; k.a = a; return k; }
 
         static Color32[] Ramp(params int[] hex)

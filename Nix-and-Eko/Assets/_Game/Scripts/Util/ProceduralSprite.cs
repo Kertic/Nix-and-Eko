@@ -93,6 +93,8 @@ namespace NixAndEko.Util
                 _sr.drawMode = SpriteDrawMode.Simple;
                 transform.localScale = scale;
             }
+            // Repainted from these settings on every load, so never write the pixels into the scene file.
+            sprite.hideFlags = sprite.texture.hideFlags = HideFlags.DontSaveInEditor | HideFlags.DontSaveInBuild;
             _sr.sprite = sprite;
             Release();
             _owned = shape == Shape.Target ? null : sprite;   // switch faces are shared

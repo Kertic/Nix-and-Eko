@@ -6,7 +6,7 @@ namespace NixAndEko.Art
 {
     /// <summary>
     /// Puts any scene with a player in it on the kit's stage: a 640x360 native-resolution camera and
-    /// the Ironwood backdrop. Runs by itself on Play, so older baked scenes get the look too.
+    /// a painted backdrop. Runs by itself on Play, so older baked scenes get the look too.
     /// </summary>
     public static class GlowrootStage
     {
@@ -31,12 +31,12 @@ namespace NixAndEko.Art
                     if (child.name == "Backdrop") child.gameObject.SetActive(false);
         }
 
-        public static void EnsureBackdrop(Transform parent)
+        public static void EnsureBackdrop(Transform parent, BiomeId biome = BiomeId.Ironwood)
         {
-            if (Object.FindAnyObjectByType<IronwoodBackdrop>() != null) return;
-            var go = new GameObject("Ironwood Backdrop");
+            if (Object.FindAnyObjectByType<ForestBackdrop>() != null) return;
+            var go = new GameObject("Forest Backdrop");
             if (parent != null) go.transform.SetParent(parent, false);
-            go.AddComponent<IronwoodBackdrop>();
+            go.AddComponent<ForestBackdrop>().biome = biome;
         }
 
         /// <summary>Render at 640x360 and scale up whole. 720p, 1080p, 1440p and 4K are exact

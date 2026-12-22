@@ -60,6 +60,8 @@ namespace NixAndEko.Player
         public PlayerAnimator animator;
         public Color restingGlow = Glowroot.Alpha(Glowroot.Mist[2], 0.35f);
         public Color litGlow = Glowroot.Alpha(Glowroot.Spirit[0], 0.55f);
+        [Tooltip("Flares to this while the arrow lands in her hand.")]
+        public Color catchGlow = Glowroot.Alpha(Glowroot.Spirit[0], 0.8f);
 
         float _nextTrailDrop;
 
@@ -123,7 +125,7 @@ namespace NixAndEko.Player
 
             if (glow != null)
             {
-                Color g = animator != null && animator.Lit ? litGlow : restingGlow;
+                Color g = animator != null && animator.Lit ? (animator.Contact ? catchGlow : litGlow) : restingGlow;
                 g.a *= alpha;
                 glow.color = g;
             }

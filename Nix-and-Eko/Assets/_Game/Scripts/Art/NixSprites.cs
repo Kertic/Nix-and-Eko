@@ -6,7 +6,7 @@ namespace NixAndEko.Art
     public enum NixClip
     {
         Idle, Run, Jump, Fall, Land, Crouch, Sneak, Glide, WallSlide, Hurt, Roll,
-        StrikeSwing, StrikeThrust, StrikeOverhead, Catch, CatchHold, CatchLand,
+        StrikeSwing, StrikeThrust, StrikeOverhead, Catch, CatchHold, CatchLand, Reach,
     }
 
     public enum NixLook { Normal, Lit, Phantom }
@@ -146,6 +146,11 @@ namespace NixAndEko.Art
                     Pose(V(-2, -12), V(-4, -18), V(-4, -24), V(-10, -25), V(6, -14), R, -45, V(7, -6), V(-1, -1), V(-11, -13), V(1, -12), 165),
                     Pose(V(-1, -11.3f), V(-3, -20), V(-1, -25), V(-7, -19), V(9, -15), R, -55, V(6, -4), V(-4, 0), V(-10, -9), V(3, -11), 150, true),
                     Hang(0), Hang(1), Hang(2), Hang(3), Hang(4),
+                },
+                [NixClip.Reach] = new[]         // bow sweeps back, near hand stretches out for the arrow
+                {
+                    Pose(V(-1, -11.3f), V(1, -21), V(2, -27), V(9, -19), V(5, -12), R, -35, V(5, -3), V(-4, 2), V(-7, -7), V(3, -9)),
+                    Pose(V(-1, -11.3f), V(0, -21), V(2, -27), V(12, -21), V(-3, -13), R, -20, V(6, -4), V(-4, 1), V(-8, -9), V(3, -11)),
                 },
                 [NixClip.CatchHold] = new[]
                 {

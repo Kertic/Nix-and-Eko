@@ -56,16 +56,16 @@ namespace NixAndEko.Art
         }
 
         // ------------------------------------------------------------------ the catch
-        /// <summary>Frames 0-1: a white star. Frames 2-4: a ring breaking up as it widens.</summary>
+        /// <summary>Centred on the catching hand. Frames 0-1: a white star, up and ahead of it.
+        /// Frames 2-3: a ring breaking up as it widens.</summary>
         public static Sprite Catch(int frame) => Once("catch" + frame, () =>
         {
             const int m = 56;
             var c = new PixelCanvas(m * 2, m * 2);
             if (frame < 2)
             {
-                int r = frame == 0 ? 16 : 9;
-                c.Rect(m - r, m, r * 2 + 1, 1, Spirit[2]); c.Rect(m, m - r, 1, r * 2 + 1, Spirit[2]);
-                c.Rect(m - 1, m - 1, 3, 3, Spirit[2]);
+                int r = frame == 0 ? 16 : 9, sx = m + 4, sy = m - 7;
+                c.Rect(sx - r, sy, r * 2 + 1, 1, Spirit[2]); c.Rect(sx, sy - r, 1, r * 2 + 1, Spirit[2]);
             }
             else
             {
@@ -129,7 +129,7 @@ namespace NixAndEko.Art
             for (int x = 0; x < c.W; x++)
             {
                 float d = new Vector2(x + .5f - radius, y + .5f - radius).magnitude / radius;
-                float v = Mathf.Clamp(Mathf.Floor(Mathf.Clamp01(1 - d) * 6 + (Bayer(x, y) - .5f) * .5f), 0, 6) / 6f;
+                float v = Dither.Band(1 - d, x, y);
                 c.Set(x, y, new Color32(255, 255, 255, (byte)(255 * Mathf.Pow(v, 1.4f))));
             }
             return c.ToSprite();

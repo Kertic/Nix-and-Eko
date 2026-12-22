@@ -107,6 +107,8 @@ namespace NixAndEko.Combat
         /// <summary>Should she visibly draw? True while the stick aims, and for a moment after the mouse
         /// moves; a resting cursor lets her drop back to her ready stance.</summary>
         public bool AimPose { get; private set; }
+        /// <summary><see cref="Time.time"/> the stick was last held or the mouse last moved.</summary>
+        public float LastAimInputTime => input != null && input.AimStickActive ? Time.time : _mouseMovedAt;
         /// <summary><see cref="Time.time"/> of the last shot, and where it went.</summary>
         public float LastFireTime { get; private set; } = -99f;
         public Vector2 LastFireDirection { get; private set; } = Vector2.right;

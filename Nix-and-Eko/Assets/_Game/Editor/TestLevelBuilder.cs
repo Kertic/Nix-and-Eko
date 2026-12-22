@@ -141,7 +141,7 @@ namespace NixAndEko.EditorTools
             LevelBuilder.Build(level, root.transform, groundLayer);
 
             // Forest backdrop. It paints itself at runtime, so nothing gets baked into the scene.
-            GlowrootStage.EnsureBackdrop(root.transform);
+            GlowrootStage.EnsureBackdrop(root.transform, level.biome);
 
             Arrow arrow = PlayerFactory.BuildArrowTemplate(root.transform);
             PlayerController player = PlayerFactory.Build(config, inputAsset, groundLayer, arrow,

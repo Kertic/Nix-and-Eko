@@ -5,18 +5,21 @@ using static NixAndEko.Art.Glowroot;
 namespace NixAndEko.Art
 {
     /// <summary>
-    /// The Ironwood forest behind play: cold banded sky, three tree layers that loop sideways at
-    /// their own parallax, light shafts, falling leaves, and a dark frame at the screen edge.
-    /// All painted once at start-up and moved in whole native pixels.
+    /// The forest behind play: a banded sky, three tree layers that loop sideways at their own
+    /// parallax, light shafts, falling leaves, and a dark frame at the screen edge. Nothing is stored
+    /// as an image: it is painted at start-up from a <see cref="BiomePalette"/> and the
+    /// <see cref="Dither"/> formulas, then moved in whole native pixels.
     /// </summary>
     [DefaultExecutionOrder(200)]   // after the camera has moved
-    public class IronwoodBackdrop : MonoBehaviour
+    public class ForestBackdrop : MonoBehaviour
     {
         const int LoopW = 1280, LayerH = 520;
         /// <summary>Furthest a layer may slide vertically and still cover the screen.</summary>
         const float MaxDrift = 60f;
         const int LightX = 350, LightY = 128;
 
+        [Tooltip("Which palette to paint from.")]
+        public BiomeId biome;
         [Tooltip("Leaves in the air at once.")]
         public int leafCount = 32;
 
@@ -27,11 +30,8 @@ namespace NixAndEko.Art
         struct Layer { public Transform a, b; public float parallax; }
         readonly List<Layer> _layers = new List<Layer>();
 
-        struct Leaf { public SpriteRenderer sr; public Vector2 pos; public float phase, fall, turn; public int size; }
-        Leaf[] _leaves;
-        static Sprite[] _leafArt;
-
         // The finished layers are kept between scene loads; painting them is the expensive part.
+        static BiomeId _painted;
         static Sprite _sky, _shafts, _vignette, _frame;
         static readonly Sprite[] Trees = new Sprite[3];
 
@@ -41,13 +41,7 @@ namespace NixAndEko.Art
             if (_cam == null) { enabled = false; return; }
             _origin = _cam.transform.position;
 
-            if (_sky == null) _sky = PaintSky();
-            if (_shafts == null) _shafts = PaintShafts();
-            if (_vignette == null) _vignette = PaintVignette();
-            if (_frame == null) _frame = PaintFrame();
-            if (Trees[0] == null) Trees[0] = PaintFar();
-            if (Trees[1] == null) Trees[1] = PaintMid();
-            if (Trees[2] == null) Trees[2] = PaintNear();
+            Paint(biome);
 
             _fixed = new GameObject("Screen").transform;
             _fixed.SetParent(transform, false);
@@ -65,7 +59,7 @@ namespace NixAndEko.Art
                     b = Place(names[i] + " B", Trees[i], transform, -90 + i * 10).transform,
                     parallax = parallax[i],
                 });
-            BuildLeaves();
+            LeafFall.Create(transform, BiomePalette.Get(biome).foliage, leafCount);
         }
 
         static SpriteRenderer Place(string name, Sprite s, Transform parent, int order)
@@ -94,71 +88,35 @@ namespace NixAndEko.Art
                 l.a.position = p;
                 l.b.position = p + new Vector3(LoopW / (float)PPU, 0);
             }
-            MoveLeaves(cam);
-        }
-
-        // ------------------------------------------------------------------ leaves
-        void BuildLeaves()
-        {
-            if (_leafArt == null || _leafArt[0] == null)
-            {
-                _leafArt = new Sprite[4];
-                for (int i = 0; i < 4; i++)     // edge-on to face-on
-                {
-                    var c = new PixelCanvas(4, 3);
-                    if (i == 0) c.Set(1, 1, Blood[2]);
-                    else for (int j = 0; j <= i; j++) c.Set(j, 1 + (j > 1 ? 0 : i > 2 ? 1 : 0), i > 1 ? Blood[3] : Blood[2]);
-                    _leafArt[i] = c.ToSprite(2, 1);
-                }
-            }
-            _leaves = new Leaf[leafCount];
-            for (int i = 0; i < leafCount; i++)
-                _leaves[i] = new Leaf
-                {
-                    sr = Place("Leaf", _leafArt[0], transform, i % 4 == 0 ? 4 : -50),
-                    pos = _origin + new Vector2(Random.Range(-21f, 21f), Random.Range(-12f, 12f)),
-                    phase = Random.value * 6.28f, fall = Random.Range(.8f, 1.7f), turn = Random.Range(1.4f, 2.8f),
-                    size = Random.Range(2, 4),
-                };
-        }
-
-        void MoveLeaves(Vector2 cam)
-        {
-            for (int i = 0; i < _leaves.Length; i++)
-            {
-                var l = _leaves[i];
-                l.pos.y -= l.fall * Time.deltaTime;
-                l.pos.x = cam.x + Mathf.Repeat(l.pos.x - cam.x + 21f, 42f) - 21f;
-                l.pos.y = cam.y + Mathf.Repeat(l.pos.y - cam.y + 12f, 24f) - 12f;
-                float q = Time.time * l.turn + l.phase;
-                float x = l.pos.x + .55f * Mathf.Sin(q);
-                l.sr.transform.position = new Vector3(Mathf.Round(x * PPU) / PPU, Mathf.Round(l.pos.y * PPU) / PPU, 0);
-                l.sr.sprite = _leafArt[Mathf.RoundToInt(l.size * Mathf.Abs(Mathf.Cos(q)))];
-                l.sr.flipX = Mathf.Sin(q) > 0;
-                _leaves[i] = l;
-            }
         }
 
         // ------------------------------------------------------------------ screen layers
-        static float Band(float v, int x, int y) =>
-            Mathf.Clamp(Mathf.Floor(Mathf.Clamp01(v) * 6 + (Bayer(x, y) - .5f) * .5f), 0, 6) / 6f;
-
-        static Sprite PaintSky()
+        static void Paint(BiomeId id)
         {
-            Color32[] sky = { Void[2], Void[3], Mist[0], Mist[1], Mist[2], Mist[3] };
+            if (_sky != null && _painted == id) return;
+            foreach (var s in new[] { _sky, _shafts, _vignette, _frame, Trees[0], Trees[1], Trees[2] })
+                if (s != null) { Destroy(s.texture); Destroy(s); }
+            BiomePalette p = BiomePalette.Get(id);
+            _painted = id;
+            _sky = PaintSky(p); _shafts = PaintShafts(p); _vignette = PaintVignette(p); _frame = PaintFrame(p);
+            Trees[0] = PaintFar(p); Trees[1] = PaintMid(p); Trees[2] = PaintNear(p);
+        }
+
+        static Sprite PaintSky(BiomePalette p)
+        {
             const int pad = 8;
             var c = new PixelCanvas(ScreenW + pad * 2, ScreenH + pad * 2);
             for (int y = 0; y < c.H; y++)
             for (int x = 0; x < c.W; x++)
             {
                 float dx = (x - pad - LightX) / 1.5f, dy = (y - pad - LightY) * 1.1f;
-                float v = Mathf.Pow(Mathf.Clamp(1 - Mathf.Sqrt(dx * dx + dy * dy) / 313f, 0, .999f), 1.15f) * 6;
-                c.Set(x, y, sky[Mathf.Clamp(Mathf.FloorToInt(v + (Bayer(x, y) - .5f) * .26f), 0, 5)]);
+                float v = Mathf.Pow(Mathf.Clamp(1 - Mathf.Sqrt(dx * dx + dy * dy) / 313f, 0, .999f), 1.15f);
+                c.Set(x, y, Dither.Pick(p.sky, v, x, y));
             }
             return c.ToSprite();
         }
 
-        static Sprite PaintShafts()
+        static Sprite PaintShafts(BiomePalette p)
         {
             var c = new PixelCanvas(ScreenW, ScreenH);
             float[] off = { -120, -59, 0, 77 }, wide = { 23, 12, 32, 13 }, power = { .13f, .1f, .15f, .09f };
@@ -168,29 +126,29 @@ namespace NixAndEko.Art
                 float v = 0;
                 for (int i = 0; i < 4; i++)
                 {
-                    float q = Band(1 - Mathf.Abs(x - (LightX + off[i] - y * .42f + 53)) / wide[i], x, y) * Mathf.Clamp01(1 - y / 333f);
+                    float q = Dither.Band(1 - Mathf.Abs(x - (LightX + off[i] - y * .42f + 53)) / wide[i], x, y) * Mathf.Clamp01(1 - y / 333f);
                     v += Mathf.Floor(q * 5) / 5 * power[i];
                 }
-                if (v > 0) c.Set(x, y, new Color32(200, 239, 227, (byte)(Mathf.Min(.4f, v) * 255)));
+                if (v > 0) c.Set(x, y, new Color32(p.shaft.r, p.shaft.g, p.shaft.b, (byte)(Mathf.Min(.4f, v) * 255)));
             }
             return c.ToSprite();
         }
 
-        static Sprite PaintVignette()
+        static Sprite PaintVignette(BiomePalette p)
         {
             var c = new PixelCanvas(ScreenW, ScreenH);
             for (int y = 0; y < ScreenH; y++)
             for (int x = 0; x < ScreenW; x++)
             {
                 float u = (x - ScreenW / 2f) / 333f, v = Mathf.Clamp01((y - 260) / 107f);
-                float a = .28f * Band(u * u * .8f + v * .5f, x, y);
-                if (a > 0) c.Set(x, y, new Color32(Void[1].r, Void[1].g, Void[1].b, (byte)(a * 255)));
+                float a = .28f * Dither.Band(u * u * .8f + v * .5f, x, y);
+                if (a > 0) c.Set(x, y, new Color32(p.vignette.r, p.vignette.g, p.vignette.b, (byte)(a * 255)));
             }
             return c.ToSprite();
         }
 
         /// <summary>Pure silhouette round the outermost edge. It never reaches anything playable.</summary>
-        static Sprite PaintFrame()
+        static Sprite PaintFrame(BiomePalette p)
         {
             var m = new Mask(ScreenW, ScreenH, false);
             for (int y = 0; y < ScreenH; y++)
@@ -203,14 +161,14 @@ namespace NixAndEko.Art
             var rng = new System.Random(4);
             foreach (int x in new[] { 6, 44, 80, 582, 622 }) Crown(m, rng, x, -4, 34, 18, 6);
             var c = new PixelCanvas(ScreenW, ScreenH);
-            m.Fill(c, Void[0]);
+            m.Fill(c, p.frame);
             return c.ToSprite();
         }
 
         // ------------------------------------------------------------------ tree layers
         static float R(System.Random r, float a, float b) => a + (b - a) * (float)r.NextDouble();
 
-        static Sprite PaintFar()
+        static Sprite PaintFar(BiomePalette p)
         {
             var rng = new System.Random(5);
             Mask t = new Mask(LoopW, LayerH, true), c = new Mask(LoopW, LayerH, true);
@@ -223,13 +181,13 @@ namespace NixAndEko.Art
                 foreach (var q in tips) Crown(c, rng, q.x, q.y, 20, 11, 4);
             }
             var o = new PixelCanvas(LoopW, LayerH);
-            t.Fill(o, Stone[1]);
-            c.Fill(o, Sand[0]);
-            Dabs(o, rng, c, Soil[2], .05f);
+            t.Fill(o, p.farTrunk);
+            c.Fill(o, p.farCrown);
+            Dabs(o, rng, c, p.farCrownLit, .05f);
             return o.ToSprite();
         }
 
-        static Sprite PaintMid()
+        static Sprite PaintMid(BiomePalette p)
         {
             var rng = new System.Random(12);
             Mask t = new Mask(LoopW, LayerH, true), c = new Mask(LoopW, LayerH, true);
@@ -244,18 +202,18 @@ namespace NixAndEko.Art
                 foreach (var q in tips) Crown(c, rng, q.x, q.y, 29, 15, 5);
             }
             var o = new PixelCanvas(LoopW, LayerH);
-            t.Fill(o, Stone[0]);
-            Rim(o, t, Stone[2], rng, .7f);
-            foreach (var p in paths) Veins(o, rng, p, Blood[1], Blood[2], .8f);
-            c.Fill(o, Blood[1]);
-            Dabs(o, rng, c, Blood[2], .10f);
+            t.Fill(o, p.midTrunk);
+            Rim(o, t, p.rim, rng, .7f);
+            if (p.veins != null) foreach (var path in paths) Veins(o, rng, path, p.veins[0], p.veins[1], .8f);
+            c.Fill(o, p.foliage[1]);
+            Dabs(o, rng, c, p.foliage[2], .10f);
             for (int y = 300; y < LayerH; y++)                       // ground mist
             for (int x = 0; x < LoopW; x++)
-                if (Bayer(x, y) < Mathf.Clamp((y - 325) / 147f, 0, .4f)) o.Set(x, y, Stone[1]);
+                if (Dither.Cover(Mathf.Clamp((y - 325) / 147f, 0, .4f), x, y)) o.Set(x, y, p.mist);
             return o.ToSprite();
         }
 
-        static Sprite PaintNear()
+        static Sprite PaintNear(BiomePalette p)
         {
             var rng = new System.Random(21);
             Mask t = new Mask(LoopW, LayerH, true), c = new Mask(LoopW, LayerH, true);
@@ -273,15 +231,15 @@ namespace NixAndEko.Art
                 if (open < .75f) Crown(c, rng, x, R(rng, 70, 92) - open * 24, 44, 34 - open * 12, 6);
             }
             var o = new PixelCanvas(LoopW, LayerH);
-            t.Fill(o, Void[1]);
-            Rim(o, t, Stone[2], rng, .9f);
-            foreach (var p in paths) Veins(o, rng, p, Blood[2], Blood[3], 1.1f);
-            c.Fill(o, Blood[2]);
+            t.Fill(o, p.nearTrunk);
+            Rim(o, t, p.rim, rng, .9f);
+            if (p.veins != null) foreach (var path in paths) Veins(o, rng, path, p.veins[1], p.veins[2], 1.1f);
+            c.Fill(o, p.foliage[2]);
             for (int y = 0; y < LayerH; y++)                         // undersides fall into shade
             for (int x = 0; x < LoopW; x++)
-                if (c.Get(x, y) && !c.Get(x, y + 9) && rng.NextDouble() < .75) o.Set(x, y, Blood[1]);
-            Dabs(o, rng, c, Blood[3], .16f);
-            Dabs(o, rng, c, Blood[4], .02f);
+                if (c.Get(x, y) && !c.Get(x, y + 9) && rng.NextDouble() < .75) o.Set(x, y, p.foliage[1]);
+            Dabs(o, rng, c, p.foliage[3], .16f);
+            Dabs(o, rng, c, p.foliage[4], .02f);
             return o.ToSprite();
         }
 

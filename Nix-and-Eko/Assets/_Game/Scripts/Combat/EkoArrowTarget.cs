@@ -17,9 +17,6 @@ namespace NixAndEko.Combat
         public NixAndEko.Player.PlayerAnimator animator;
 
         [Header("Hit effect")]
-        public Color burstColor = Palette.Blue;
-        public int burstCount = 14;
-        public float burstSpeed = 7f;
         [Tooltip("Seconds everything stops on contact.")]
         public float hitstop = 0.08f;
 
@@ -48,22 +45,18 @@ namespace NixAndEko.Combat
                 // the catch is supposed to be about.
                 player.RefillGlide();
             }
-            if (animator != null) animator.PlayCatch();
-            // Star, then widening rings, at the hand that caught it. A win, so no flash and no flinch.
+            // She takes it facing the way it came from, wherever the cursor happens to be.
             int facing = player != null ? player.Facing : 1;
+            if (Mathf.Abs(arrow.Heading.x) > 0.15f) facing = arrow.Heading.x > 0 ? -1 : 1;
+            if (animator != null) animator.PlayCatch(facing, hitstop);
+            // The kit's four frames: a star that stays with her hand, then rings left hanging where
+            // it happened. A win, so no flash and no flinch.
             Vector3 hand = transform.position + new Vector3(facing * 0.55f, 0.3f, 0f);
-            SpriteBurst.Play(hand, facing, 23, EffectArt.Catch, new[] { .08f, .16f, .24f, .32f, .4f }, unscaled: true);
+            SpriteBurst.Play(hand, facing, 23, EffectArt.Catch, new[] { .08f, .16f, .24f, .32f },
+                             unscaled: true, follow: transform, followFrames: 2);
             Hitstop.Freeze(hitstop);
-            StartCoroutine(BurstAfterStop(hand));
             Sfx.Play(Sfx.Id.EkoCatch);
             return false;
-        }
-
-        /// <summary>Sparks fly once time resumes, so nothing covers the frozen contact pose.</summary>
-        System.Collections.IEnumerator BurstAfterStop(Vector3 at)
-        {
-            yield return new WaitForSecondsRealtime(hitstop);
-            Particle.Burst(at, burstColor, burstCount, burstSpeed);
         }
     }
 }

@@ -38,6 +38,8 @@ namespace NixAndEko.Level
         public Vector2 sceneSpawn = new Vector2(0f, 2f);
         [Tooltip("Falling below this Y respawns the player. Scene-first mode only.")]
         public float sceneKillY = -80f;
+        [Tooltip("Background palette. Scene-first mode only; a LevelData asset brings its own.")]
+        public BiomeId sceneBiome;
 
         void Start()
         {
@@ -61,7 +63,7 @@ namespace NixAndEko.Level
                 killY = sceneKillY;
             }
 
-            GlowrootStage.EnsureBackdrop(transform);
+            GlowrootStage.EnsureBackdrop(transform, level != null ? level.biome : sceneBiome);
 
             PlayerController player = null;
             if (spawnPlayer)
