@@ -57,7 +57,7 @@ namespace NixAndEko.Player.States
             }
 
             // Buffer a chain once the swing is underway.
-            if (In.MeleePressed && frac >= Cfg.meleeActiveStart) _chainQueued = true;
+            if (In.AttackPressed && frac >= Cfg.meleeActiveStart) _chainQueued = true;
 
             if (_timer >= dur)
             {

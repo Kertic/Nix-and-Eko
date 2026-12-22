@@ -748,8 +748,8 @@ MonoBehaviour:
     linkId: 0
     minCharge: 0.5
     openOffset: {x: 0, y: 4.5}
-    note: "<b>ROOM 3 \u2014 Tether</b>\nShoot an arrow into a wall.\nTap L1 (Eko)
-      to dash to it."
+    note: "<b>ROOM 3 \u2014 Tether</b>\nShoot an arrow into a wall.\nPress Triangle
+      / Q to dash to it."
     target: {x: 0, y: 0}
   - type: 1
     position: {x: 190, y: 3}
@@ -789,7 +789,7 @@ MonoBehaviour:
     linkId: 0
     minCharge: 0.5
     openOffset: {x: 0, y: 4.5}
-    note: "\u2190 Shoot me\nthen tap L1"
+    note: "\u2190 Shoot me\nthen Triangle / Q"
     target: {x: 0, y: 0}
   - type: 0
     position: {x: 207, y: 11}
@@ -813,7 +813,8 @@ MonoBehaviour:
 
       Hit the stalactite,
 
-      tap L1 to dash across.'
+      press Triangle / Q to
+      dash.'
     target: {x: 0, y: 0}
   - type: 3
     position: {x: 300, y: 0.3}
@@ -937,8 +938,8 @@ MonoBehaviour:
     linkId: 0
     minCharge: 0.5
     openOffset: {x: 0, y: 4.5}
-    note: "<b>ROOM 6 \u2014 Phantom</b>\nShoot the shelf.\n<b>HOLD</b> L1 to morph.\nAim,
-      release to fire."
+    note: "<b>ROOM 6 \u2014 Phantom</b>\nShoot the shelf.\nHold L1 / E to morph +
+      aim.\nRelease to fire."
     target: {x: 0, y: 0}
   - type: 1
     position: {x: 490, y: 3}

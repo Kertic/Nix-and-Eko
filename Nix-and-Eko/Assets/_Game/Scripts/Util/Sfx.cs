@@ -12,7 +12,7 @@ namespace NixAndEko.Util
     /// </summary>
     public static class Sfx
     {
-        public enum Id { Jump, Melee, Bow, EnemyHit, Land, EkoCatch, EkoSpawn, EkoZip }
+        public enum Id { Jump, Melee, Bow, EnemyHit, Land, EkoCatch, EkoSpawn, EkoZip, ArrowStick }
 
         const int SampleRate = 44100;
 
@@ -24,7 +24,8 @@ namespace NixAndEko.Util
         static Runner _runner;
         static AudioSource[] _sources;
         static int _next;
-        static readonly AudioClip[] _clips = new AudioClip[8];
+        // Grow the cache alongside the enum — one slot per Id.
+        static readonly AudioClip[] _clips = new AudioClip[System.Enum.GetValues(typeof(Id)).Length];
 
         static void EnsureRunner()
         {
@@ -83,6 +84,9 @@ namespace NixAndEko.Util
                 Id.EkoSpawn => Mix(Sweep(520f, 940f, 0.24f, 3.5f, 0.35f), Tone(1400f, 0.18f, 6f, 0.2f)),
                 // Quick falling whoosh — an Eko orb zips.
                 Id.EkoZip => Sweep(1300f, 430f, 0.16f, 9f, 0.4f),
+                // Sharp wood-plus-metal "thunk" — an arrow embedding itself in a surface.
+                Id.ArrowStick => Mix(Sweep(180f, 60f, 0.08f, 22f, 0.6f, square: true),
+                                     Noise(0.05f, 50f, 0.5f)),
                 _ => Tone(440f, 0.1f, 8f, 0.3f),
             };
 

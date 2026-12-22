@@ -118,6 +118,12 @@ namespace NixAndEko.Level
             var go = new GameObject("PlayerStateLabels");
             go.transform.SetParent(transform, false);
             go.AddComponent<NixAndEko.Util.PlayerStateLabel>();
+
+            // Off-screen markers for Nix (during phantom mode) and every live arrow. Piggybacks
+            // on the same singleton pattern as state labels — one instance handles everything.
+            var indGo = new GameObject("OffscreenIndicators");
+            indGo.transform.SetParent(transform, false);
+            indGo.AddComponent<NixAndEko.Util.OffscreenTargetIndicator>();
         }
 
         /// <summary>Attach the pause menu overlay. Reads the Pause action directly off the shared

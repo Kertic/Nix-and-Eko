@@ -12,9 +12,9 @@ namespace NixAndEko.EditorTools
     /// <para><b>Progression</b></para>
     /// <list type="bullet">
     /// <item>Rooms 1–2: movement only, then teach knockback-as-jump (shoot down to pogo).</item>
-    /// <item>Rooms 3–4: introduce the tether (tap L1 to dash to a stuck arrow).</item>
+    /// <item>Rooms 3–4: introduce the tether (Square / Q — dash to a stuck arrow).</item>
     /// <item>Room 5: combine movement + tether.</item>
-    /// <item>Rooms 6–7: introduce the phantom (hold L1 to morph the arrow, aim, loose).</item>
+    /// <item>Rooms 6–7: introduce the phantom (L1 / E — morph the arrow, aim, release to fire).</item>
     /// <item>Room 8: tether + phantom in one chamber — you can only do one per arrow, so
     /// the player must land between them. That's the sequencing tension.</item>
     /// <item>Rooms 9–11: escalate combinations with hazards, moving platforms, enemies.</item>
@@ -211,14 +211,14 @@ namespace NixAndEko.EditorTools
 
         /// <summary>Room 3 — introduce the tether. A tall east-side wall is the arrow target;
         /// a ledge just west of the wall catches the player when the dash finishes. Shoot the
-        /// wall, tap L1, land on the ledge, walk east to the doorway.</summary>
+        /// wall, press Square / Q, land on the ledge, walk east to the doorway.</summary>
         static void BuildRoom3_TetherIntro(Builder b, float cx)
         {
-            b.Sign(cx - 12, 3.5f, "<b>ROOM 3 — Tether</b>\nShoot an arrow into a wall.\nTap L1 (Eko) to dash to it.");
+            b.Sign(cx - 12, 3.5f, "<b>ROOM 3 — Tether</b>\nShoot an arrow into a wall.\nPress Square / Q to dash to it.");
             b.Platform(cx - 10, 3, 4);          // warm-up: draws the eye up and east
             b.Platform(cx - 2, 5, 4);
             b.Ground(cx + 12, 8, 3, 10);        // tall east wall, x=cx+10.5..cx+13.5, y=3..13
-            b.Sign(cx + 11, 6f, "← Shoot me\nthen tap L1");
+            b.Sign(cx + 11, 6f, "← Shoot me\nthen Square / Q");
             b.Ground(cx + 7, 11, 6, 1);         // catch ledge, x=cx+4..cx+10, y=10.5..11.5
         }
 
@@ -228,7 +228,7 @@ namespace NixAndEko.EditorTools
         /// on the pad, from which they walk east to the doorway.</summary>
         static void BuildRoom4_TetherAcross(Builder b, float cx)
         {
-            b.Sign(cx - 12, 4.5f, "<b>ROOM 4</b>\nHit the stalactite,\ntap L1 to dash across.");
+            b.Sign(cx - 12, 4.5f, "<b>ROOM 4</b>\nHit the stalactite,\npress Square / Q to dash.");
             b.Hazard(cx, 0.3f, 22);
             b.Ground(cx - 12, 3, 4, 1);         // take-off ledge
             b.Ground(cx + 12, 3, 4, 1);         // landing pad, x=cx+10..cx+14, y=2.5..3.5
@@ -253,12 +253,12 @@ namespace NixAndEko.EditorTools
 
         /// <summary>Room 6 — introduce the phantom. Switch dangles above a wide overhanging
         /// shelf; direct arcs from the floor slam into the shelf's underside, so the player has
-        /// to plant an arrow ON the shelf, hold L1 to morph, and fire the phantom at the switch
+        /// to plant an arrow ON the shelf, hold L1 / E to morph, and fire the phantom at the switch
         /// from up there. The floor walkway stays clear so the only thing gating the exit is the
         /// puzzle itself.</summary>
         static void BuildRoom6_PhantomIntro(Builder b, float cx)
         {
-            b.Sign(cx - 12, 3.5f, "<b>ROOM 6 — Phantom</b>\nShoot the shelf.\n<b>HOLD</b> L1 to morph.\nAim, release to fire.");
+            b.Sign(cx - 12, 3.5f, "<b>ROOM 6 — Phantom</b>\nShoot the shelf.\nHold L1 / E to morph + aim.\nRelease to fire.");
             b.Platform(cx - 10, 3, 4);        // warm-up: draws the eye up toward the shelf
             b.Platform(cx - 4, 5, 4);
             b.Ground(cx + 4, 10, 10, 1);      // shelf, x=cx-1..cx+9, y=9.5..10.5

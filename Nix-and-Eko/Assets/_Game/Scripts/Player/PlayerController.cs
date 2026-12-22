@@ -250,10 +250,26 @@ namespace NixAndEko.Player
             WasGrounded = Grounded;
             Bounds b = Col.bounds;
 
-            // Ground: thin box just under the feet.
-            Vector2 feet = new Vector2(b.center.x, b.min.y);
-            Vector2 groundSize = new Vector2(b.size.x * 0.92f, groundProbe * 2f);
-            Grounded = ProbeGround(feet, groundSize) && Velocity.y <= 0.01f;
+            // Ground probe: locate the feet from the RIGIDBODY position rather than Col.bounds.
+            // Rigidbody2D.interpolation lerps transform.position between physics positions for
+            // smooth visuals, but Col.bounds is transform-derived — during a MovingPlatform ride
+            // the platform hard-teleports the player's Rb.position up before the transform has
+            // interpolated to match, and a bounds-based feet box would sit briefly BELOW the
+            // platform's actual physics position and miss it. Rb.position is the authoritative
+            // physics position, so probing from there keeps grounded detection honest during a
+            // lift. The box height is also widened to cover a fast lift's per-step delta on top
+            // of any residual lag.
+            float feetX = Rb != null ? Rb.position.x : b.center.x;
+            float feetY = Rb != null
+                ? Rb.position.y + (b.min.y - transform.position.y)
+                : b.min.y;
+            Vector2 feet = new Vector2(feetX, feetY);
+            Vector2 groundSize = new Vector2(b.size.x * 0.92f, groundProbe * 3f);
+            // Velocity gate is meant to reject rising jump frames (JumpLaunchSpeed ~14). A small
+            // positive drift on an ascending platform (rider velocity briefly following the
+            // teleport) shouldn't kill contact, so the threshold is generous but well below any
+            // actual jump.
+            Grounded = ProbeGround(feet, groundSize) && Velocity.y <= 1.5f;
 
             // Walls: boxes at each side around torso height.
             Vector2 mid = new Vector2(b.center.x, b.center.y);

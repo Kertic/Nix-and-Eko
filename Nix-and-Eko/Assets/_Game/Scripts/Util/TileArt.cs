@@ -209,6 +209,42 @@ namespace NixAndEko.Util
             return Finish(tex);
         }
 
+        /// <summary>
+        /// Portal doorway: a vertical arch with an inner swirl of bright light. Reads distinct
+        /// from the flat runestone gates so a door and a switch-gate are never confused.
+        /// </summary>
+        public static Sprite PortalTile(int seed = 71)
+        {
+            var tex = New(T, T);
+            float cx = 7.5f, cy = 8f;
+            for (int y = 0; y < T; y++)
+            for (int x = 0; x < T; x++)
+            {
+                float dx = x - cx, dy = y - cy;
+                float r  = Mathf.Sqrt(dx * dx + dy * dy);
+                Color c = Color.clear;
+
+                // Arched outer frame: tallest at the top, narrower at the base — a doorway.
+                float archTop = 1f - Mathf.Clamp01((y - 3f) / (T - 3f));
+                float halfW   = Mathf.Lerp(4.5f, 6.5f, archTop);
+                bool inFrame  = Mathf.Abs(dx) < halfW && y >= 1 && y <= T - 2;
+                bool inBody   = Mathf.Abs(dx) < halfW - 1.2f && y >= 2 && y <= T - 3;
+
+                if (inFrame && !inBody) c = Stone;
+                else if (inFrame)
+                {
+                    // Inner glow: swirl by angle so the light isn't a flat wash.
+                    float ang  = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
+                    float swirl = Mathf.PingPong((ang + r * 14f + seed * 3f) / 360f, 1f);
+                    if (r < 2.5f) c = Crystal;
+                    else if (swirl > 0.55f) c = CrystalDeep;
+                    else c = Mul(CrystalDeep, 0.55f);
+                }
+                tex.SetPixel(x, y, c);
+            }
+            return Finish(tex);
+        }
+
         /// <summary>A distant tree silhouette used for parallax backdrop layers.</summary>
         public static Sprite TreeSilhouette(int width, int height, Color color, int seed)
         {

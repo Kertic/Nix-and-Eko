@@ -11,7 +11,7 @@ namespace NixAndEko.Util
     [RequireComponent(typeof(SpriteRenderer))]
     public class ProceduralSprite : MonoBehaviour
     {
-        public enum Shape { Tile, Target, Arrow, Circle, Earth, GrassCap, Plank, Runestone, CrystalWall, Thorn, Shrine }
+        public enum Shape { Tile, Target, Arrow, Circle, Earth, GrassCap, Plank, Runestone, CrystalWall, Thorn, Shrine, Portal }
 
         public Shape shape = Shape.Tile;
         public Color primary = new Color(0.35f, 0.55f, 0.85f);
@@ -71,6 +71,7 @@ namespace NixAndEko.Util
                 Shape.CrystalWall => TileArt.CrystalTile(seed),
                 Shape.Thorn => TileArt.ThornTile(seed),
                 Shape.Shrine => TileArt.ShrineTile(seed),
+                Shape.Portal => TileArt.PortalTile(seed),
                 Shape.Arrow => SpriteFactory.Arrow(primary, secondary, Mathf.Max(6, pixelsX), Mathf.Max(3, pixelsY)),
                 _ => SpriteFactory.SolidRect(primary, Mathf.Max(2, pixelsX), Mathf.Max(2, pixelsY), secondary),
             };

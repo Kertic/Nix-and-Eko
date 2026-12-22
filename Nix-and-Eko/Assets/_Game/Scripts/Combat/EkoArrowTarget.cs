@@ -38,11 +38,11 @@ namespace NixAndEko.Combat
             }
             if (player != null)
             {
+                // Glide top-up + the momentum burst above (via EkoLaunch) and the bonus blue
+                // slot are the reward. NO extra air jump — stacking a free jump on top of the
+                // launch felt like too much, and the launch already gives Nix all the height
+                // the catch is supposed to be about.
                 player.RefillGlide();
-                // Bank a second jump. Fall/JumpState's TryAirJump will cash it in on the next
-                // jump press. Grounded UpdateTimers clears this back to 0, so a catch you never
-                // spent before landing doesn't carry across airtimes.
-                player.ExtraJumps++;
             }
             Particle.Burst(transform.position, burstColor, burstCount, burstSpeed);
             Sfx.Play(Sfx.Id.EkoCatch);

@@ -51,7 +51,7 @@ namespace NixAndEko.Player
         [Range(0.05f, 1f)]
         public float aimStickRelease = 0.35f;
 
-        InputAction _move, _aim, _glide, _eko, _nixBow, _melee, _jump, _crouch, _interact, _map, _pause;
+        InputAction _move, _aim, _glide, _phantom, _nixBow, _attack, _dodge, _jump, _crouch, _interact, _map, _pause;
 
         public Vector2 Move { get; private set; }
         /// <summary>Raw right-stick vector, deadzone applied by the Input System.</summary>
@@ -72,16 +72,20 @@ namespace NixAndEko.Player
         public bool NixBowPressed { get; private set; }
         /// <summary>True while the Nix Bow button is held.</summary>
         public bool NixBowHeld { get; private set; }
-        /// <summary>The frame the Eko button (Square / Q) went down.</summary>
-        public bool EkoPressed { get; private set; }
-        /// <summary>True while the Eko button is held. Used by <see cref="Combat.EkoSummoner"/>
-        /// to distinguish tap (dash-to-arrow) from hold (morph phantom + aim in frozen time).</summary>
-        public bool EkoHeld { get; private set; }
-        /// <summary>The frame the Eko button was released. Fires the phantom's shot when the
-        /// hold was long enough that the morph completed.</summary>
-        public bool EkoReleased { get; private set; }
-        /// <summary>The frame the Nix Melee button (R1 / RMB) went down — melee combo, or a roll when unarmed.</summary>
-        public bool MeleePressed { get; private set; }
+        /// <summary>The frame the Phantom button (L1 / E) went down — instant morph, no delay.</summary>
+        public bool PhantomPressed { get; private set; }
+        /// <summary>True while the Phantom button is held. During <see cref="Combat.EkoSummoner"/>
+        /// aim, releasing it fires the phantom's shot.</summary>
+        public bool PhantomHeld { get; private set; }
+        /// <summary>The frame the Phantom button was released — fires the phantom's spectral shot.</summary>
+        public bool PhantomReleased { get; private set; }
+        /// <summary>The frame the Attack button (Square / Q / R1 / RMB) went down. Context-sensitive:
+        /// if the last-fired arrow is stuck as a pickup, <see cref="Combat.EkoSummoner"/> consumes
+        /// this frame as a tether dash to it; otherwise Nix's state machine treats it as a melee
+        /// swing (only when she's actually holding an arrow).</summary>
+        public bool AttackPressed { get; private set; }
+        /// <summary>The frame the Dodge button (Circle / LeftShift) went down — dedicated roll.</summary>
+        public bool DodgePressed { get; private set; }
 
         /// <summary>True while the glide trigger (L2) is held.</summary>
         public bool GlideHeld { get; private set; }
@@ -117,9 +121,13 @@ namespace NixAndEko.Player
             _move = map.FindAction("Move");
             _aim = map.FindAction("Aim");
             _glide = map.FindAction("Glide");
-            _eko = map.FindAction("Eko");
-            _nixBow = map.FindAction("NixBow");
-            _melee = map.FindAction("Melee");
+            // Phantom / Attack / Dodge were split out of the old "Eko" and "Melee" actions;
+            // lookups stay lenient so a save from before the rename doesn't hard-fail on load.
+            _phantom = map.FindAction("Phantom", throwIfNotFound: false);
+            _attack  = map.FindAction("Attack",  throwIfNotFound: false)
+                       ?? map.FindAction("Melee", throwIfNotFound: false);
+            _dodge   = map.FindAction("Dodge",   throwIfNotFound: false);
+            _nixBow  = map.FindAction("NixBow");
             _jump = map.FindAction("Jump");
             _crouch = map.FindAction("Crouch");
             _interact = map.FindAction("Interact");
@@ -137,7 +145,7 @@ namespace NixAndEko.Player
             if (manageActionMapLifecycle) actions?.FindActionMap("Player")?.Disable();
             AimStickActive = false;
             GlideHeld = false;
-            NixBowPressed = NixBowHeld = EkoPressed = EkoHeld = EkoReleased = MeleePressed = false;
+            NixBowPressed = NixBowHeld = PhantomPressed = PhantomHeld = PhantomReleased = AttackPressed = DodgePressed = false;
         }
 
         void Update()
@@ -157,7 +165,7 @@ namespace NixAndEko.Player
                 AimStickActive = false;
                 MouseAiming = false;
                 JumpPressed = false;
-                NixBowPressed = NixBowHeld = EkoPressed = EkoHeld = EkoReleased = MeleePressed = false;
+                NixBowPressed = NixBowHeld = PhantomPressed = PhantomHeld = PhantomReleased = AttackPressed = DodgePressed = false;
                 GlideHeld = false;
                 CrouchHeld = false;
                 InteractPressed = false;
@@ -173,10 +181,11 @@ namespace NixAndEko.Player
 
             NixBowPressed = _nixBow != null && _nixBow.WasPressedThisFrame();
             NixBowHeld = _nixBow != null && _nixBow.IsPressed();
-            EkoPressed = _eko != null && _eko.WasPressedThisFrame();
-            EkoHeld = _eko != null && _eko.IsPressed();
-            EkoReleased = _eko != null && _eko.WasReleasedThisFrame();
-            MeleePressed = _melee != null && _melee.WasPressedThisFrame();
+            PhantomPressed = _phantom != null && _phantom.WasPressedThisFrame();
+            PhantomHeld = _phantom != null && _phantom.IsPressed();
+            PhantomReleased = _phantom != null && _phantom.WasReleasedThisFrame();
+            AttackPressed = _attack != null && _attack.WasPressedThisFrame();
+            DodgePressed = _dodge != null && _dodge.WasPressedThisFrame();
 
             UpdateAim();
 

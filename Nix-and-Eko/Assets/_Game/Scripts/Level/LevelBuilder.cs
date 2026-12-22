@@ -257,8 +257,8 @@ namespace NixAndEko.Level
             sr.sortingOrder = 4;
 
             var ps = go.AddComponent<ProceduralSprite>();
-            ps.shape = ProceduralSprite.Shape.Runestone;
-            ps.primary = new Color(0.35f, 0.75f, 1f);       // Eko-blue so it reads as a portal, not a gate
+            ps.shape = ProceduralSprite.Shape.Portal;
+            ps.primary = new Color(0.35f, 0.75f, 1f);       // Eko-blue glow inside the arch
             ps.secondary = new Color(0.15f, 0.4f, 0.7f);
             ps.tiledSize = b.size;
             ps.Rebuild();

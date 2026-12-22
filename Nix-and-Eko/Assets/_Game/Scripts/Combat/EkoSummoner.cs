@@ -7,24 +7,26 @@ using UnityEngine.InputSystem;
 namespace NixAndEko.Combat
 {
     /// <summary>
-    /// Owns the Eko button flow:
+    /// Owns the Tether + Phantom button flow. The two used to share L1 (tap = tether, hold =
+    /// phantom) which forced a tap-hold delay before anything happened; they're on separate
+    /// buttons now so both fire instantly.
     ///
     /// <list type="bullet">
-    /// <item><b>Tap L1</b> (arrow stuck, hasn't dashed this airtime): Nix dashes along a bright
-    /// blue tether to the arrow. Frozen + intangible during flight, brief invuln, reclaims the
-    /// arrow on arrival. The dash spends the airtime's grapple charge — one per airtime, reset
-    /// on ground touch. In-flight arrows and spectral arrows reject the tap.</item>
-    /// <item><b>Hold L1</b>: after a short tap threshold, the arrow morphs into the phantom in
-    /// place. Camera <b>snaps to Eko</b> so the player can see what they're aiming at. During
-    /// the morph animation, time still runs at normal speed. Once the morph finishes,
+    /// <item><b>Triangle / Q — Tether</b> (arrow stuck, hasn't dashed this airtime): Nix dashes
+    /// along a bright blue tether to the arrow. Frozen + intangible during flight, brief
+    /// invuln, reclaims the arrow on arrival. The dash spends the airtime's grapple charge —
+    /// one per airtime, reset on ground touch. In-flight arrows and spectral arrows reject it.</item>
+    /// <item><b>L1 / E — Phantom (press)</b>: the arrow immediately starts morphing into the
+    /// phantom. Camera pans (not snaps) to Eko so the player can see what they're aiming at.
+    /// During the morph animation, time still runs at normal speed. Once the morph finishes,
     /// <see cref="Time.timeScale"/> drops to 0 for a bullet-time aim — everything freezes. Aim
     /// is full 360°, driven by the same stick or mouse Nix uses for the bow (relative to the
     /// phantom's world position).</item>
-    /// <item><b>Release</b>: the phantom looses a spectral arrow (spent on use, not
-    /// grapplable, doesn't refill LastFiredArrow) and <b>stays where it is</b>, watching. Time
-    /// resumes, camera snaps back to Nix. When the spectral shot catches Nix,
-    /// <see cref="EkoArrowTarget"/> grants +1 spectral (blue) slot, glide refill, momentum boost
-    /// and +1 air jump — NOT her normal slot (that would let her chain morphs indefinitely).</item>
+    /// <item><b>L1 / E — Phantom (release)</b>: the phantom looses a spectral shot (spent on
+    /// use, not grapplable, doesn't refill LastFiredArrow) and <b>stays where it is</b>,
+    /// watching. Time resumes, camera pans back to Nix. When the spectral shot catches Nix,
+    /// <see cref="EkoArrowTarget"/> grants +1 spectral (blue) slot, glide refill, and momentum
+    /// boost — NOT her normal slot (that would let her chain morphs indefinitely).</item>
     /// <item><b>Ground touch (after firing)</b>: the phantom orbs home and Nix's normal arrow
     /// slot is restored. This is the only path back to her normal ammo after a morph, so a
     /// perfect morph → self-catch loop still ends with her having to land before firing again.</item>
@@ -44,12 +46,7 @@ namespace NixAndEko.Combat
                  "into can't hurt her mid-flight.")]
         public Health nixHealth;
 
-        [Header("Tap / hold")]
-        [Tooltip("Seconds L1 must be held past the initial press before it counts as a hold " +
-                 "(morph + aim) rather than a tap (dash). Runs on unscaled time.")]
-        public float tapHoldThreshold = 0.15f;
-
-        [Header("Dash to arrow (tap L1)")]
+        [Header("Dash to arrow (Tether — Triangle / Q)")]
         [Tooltip("How far past the arrow's tip Nix lands (world units, along the reverse of the " +
                  "arrow's flight direction). Keeps her from ending inside the wall the arrow's " +
                  "embedded in.")]
@@ -68,9 +65,10 @@ namespace NixAndEko.Combat
         /// dash and a recall feel like matching motions.</summary>
         float DashDuration => Mathf.Max(0.01f, fetchLegDuration);
 
-        [Header("Morph (hold L1)")]
-        [Tooltip("Seconds the arrow-to-phantom morph animation takes (unscaled).")]
-        public float morphDuration = 0.15f;
+        [Header("Morph (Phantom — L1 / E)")]
+        [Tooltip("Seconds the arrow-to-phantom morph animation takes (unscaled). Doubles as " +
+                 "the camera pan duration to Eko, so making this longer feels less snappy.")]
+        public float morphDuration = 0.28f;
         [Tooltip("Phantom's starting scale on morph — grows to 1 over morphDuration.")]
         public float morphStartScale = 0.15f;
 
@@ -88,10 +86,6 @@ namespace NixAndEko.Combat
 
         enum UiState { Idle, Dashing, Morphing, Aiming, AwaitingGround }
         UiState _ui = UiState.Idle;
-
-        // Tap/hold tracking
-        float _pressAt;
-        bool _consumedPressForHold;
 
         // Dash state
         enum DashPhase { Throwing, Travelling }
@@ -139,7 +133,6 @@ namespace NixAndEko.Combat
             if (eko != null && eko.Active) eko.Dismiss();
             FocusCameraOn(player != null ? player.transform : null, snap: true);
             _ui = UiState.Idle;
-            _consumedPressForHold = false;
             _fetching = false;
             _dashArrowPendingReturn = false;
         }
@@ -174,34 +167,33 @@ namespace NixAndEko.Combat
             HandleFetch();
         }
 
-        // ================================================================== Idle → tap-or-hold
+        // ================================================================== Idle → tether or morph
         void TickIdle()
         {
-            if (input.EkoPressed)
-            {
-                _pressAt = Time.unscaledTime;
-                _consumedPressForHold = false;
-            }
+            // A fetch orb in flight owns the arrow — starting a tether at the same time would
+            // race the orb for it and drop Nix in mid-air after the orb erased the arrow. Same
+            // guard on both branches so the player can't accidentally start either while a
+            // retrieval is already resolving.
+            bool retrievalBusy = _fetching;
 
-            // Hold detected while pressed: transition to Morphing if an arrow is available.
-            if (input.EkoHeld && !_consumedPressForHold
-                && Time.unscaledTime - _pressAt > tapHoldThreshold)
-            {
-                if (PlayerAbilities.MakeShade && bow.LastFiredArrow != null)
-                {
-                    _consumedPressForHold = true;
-                    StartMorph(bow.LastFiredArrow);
-                    return;
-                }
-                _consumedPressForHold = true;   // no arrow to morph — swallow the hold cleanly
-            }
-
-            // Tap release: dash to the arrow if it's stuck AND we haven't already dashed this airtime.
-            if (input.EkoReleased && !_consumedPressForHold)
+            // Square / Q — context-sensitive: tether-dash to the stuck arrow if one's out and
+            // the airtime's grapple charge is unspent, otherwise fall through (the state
+            // machine's TryAttack picks it up as a melee swing when Nix is holding a weapon).
+            if (input.AttackPressed && !retrievalBusy)
             {
                 Arrow a = bow.LastFiredArrow;
                 if (a != null && a.IsPickup && PlayerAbilities.MakeShade && !_dashSpentThisAirtime)
+                {
                     StartDash(a);
+                    return;
+                }
+            }
+
+            // Phantom (L1 / E): instant morph on press — no tap/hold delay.
+            if (input.PhantomPressed && !retrievalBusy
+                && PlayerAbilities.MakeShade && bow.LastFiredArrow != null)
+            {
+                StartMorph(bow.LastFiredArrow);
             }
         }
 
@@ -300,7 +292,6 @@ namespace NixAndEko.Combat
                 _ui = UiState.Idle;
             }
             _dashArrow = null;
-            _consumedPressForHold = false;
         }
 
         // ------------------------------------------------------------------ dash tether
@@ -346,18 +337,33 @@ namespace NixAndEko.Combat
             SnapPhantomBody(pos, facing);
             eko.AimDirection = flight.sqrMagnitude > 0.0001f ? (Vector2)flight.normalized : Vector2.right;
             eko.transform.localScale = Vector3.one * morphStartScale;
-            eko.AimUiVisible = false;   // hide reticle/preview during the morph animation
 
-            // Camera snaps to the phantom so the aim opens up already framed on Eko. The snap
-            // (not a smooth pan) is important — a smooth pan wouldn't finish before we freeze
-            // time on Aiming entry, leaving the aim off-center.
-            FocusCameraOn(eko.transform, snap: true);
+            // Freeze the world immediately on press — otherwise Nix keeps sliding under held
+            // input during the pan+morph and lands somewhere unintended. The morph tween and
+            // camera pan both use unscaled time so they still play out over morphDuration.
+            _savedTimeScale = Time.timeScale;
+            Time.timeScale = 0f;
+
+            // Reticle + trajectory line come up NOW, not after the morph finishes — the player
+            // needs to see where the shot will go before releasing. Aim is live during the
+            // morph too (see TickMorph), so held mouse / stick moves the reticle right away.
+            eko.AimUiVisible = true;
+
+            // Pan (don't snap) the camera to Eko over the morph duration — the pan uses
+            // unscaled time so it keeps moving even under the freeze above, arriving framed on
+            // the phantom right as the morph animation completes.
+            PanCameraTo(eko.transform, morphDuration);
         }
 
         void TickMorph()
         {
+            // Live-aim during the morph so the reticle tracks the stick / mouse immediately,
+            // not just after the animation. Combined with the freeze in StartMorph this makes
+            // "press, aim, release" respond on the same frame as any of the three inputs.
+            UpdatePhantomAim();
+
             // Hold released mid-morph = commit whatever the current aim is (fires spectral).
-            if (input.EkoReleased) { FirePhantomAndWait(); return; }
+            if (input.PhantomReleased) { FirePhantomAndWait(); return; }
 
             _morphTimer += Time.unscaledDeltaTime;
             float u = Mathf.Clamp01(_morphTimer / Mathf.Max(0.01f, morphDuration));
@@ -377,13 +383,8 @@ namespace NixAndEko.Combat
                 _morphArrow = null;
             }
             eko.transform.localScale = Vector3.one;
-            eko.AimUiVisible = true;
-
-            // Freeze the world for the aim. Save the current scale so a stacked hitstop can't
-            // trample it.
-            _savedTimeScale = Time.timeScale;
-            Time.timeScale = 0f;
-
+            // Time was frozen at press, and the aim UI has been up since then — this just
+            // hands off state ownership to TickAim.
             _ui = UiState.Aiming;
         }
 
@@ -391,7 +392,7 @@ namespace NixAndEko.Combat
         void TickAim()
         {
             UpdatePhantomAim();
-            if (input.EkoReleased) FirePhantomAndWait();
+            if (input.PhantomReleased) FirePhantomAndWait();
         }
 
         void UpdatePhantomAim()
@@ -444,10 +445,10 @@ namespace NixAndEko.Combat
             eko.AimUiVisible = false;
             _ui = UiState.AwaitingGround;
 
-            // Time and camera come back to Nix.
+            // Time and camera come back to Nix. Use the same pan duration going home so the
+            // shot's aftermath reads as motion, matching the way we left.
             RestoreTimeScale();
-            FocusCameraOn(player.transform, snap: false);   // smooth pan back — travel time is meaningful here
-            _consumedPressForHold = false;
+            PanCameraTo(player.transform, morphDuration);
         }
 
         void CancelAim()
@@ -460,9 +461,8 @@ namespace NixAndEko.Combat
             }
             if (eko.Active) eko.Vanish();
             RestoreTimeScale();
-            FocusCameraOn(player.transform, snap: false);
+            PanCameraTo(player.transform, morphDuration);
             _ui = UiState.Idle;
-            _consumedPressForHold = false;
         }
 
         void RestoreTimeScale()
@@ -555,6 +555,13 @@ namespace NixAndEko.Combat
             if (_cameraFollow == null || target == null) return;
             if (snap) _cameraFollow.SnapToTarget(target);
             else _cameraFollow.target = target;
+        }
+
+        void PanCameraTo(Transform target, float duration)
+        {
+            if (_cameraFollow == null) _cameraFollow = FindAnyObjectByType<CameraFollow>();
+            if (_cameraFollow == null || target == null) return;
+            _cameraFollow.PanToTarget(target, duration);
         }
 
         // ================================================================== helpers

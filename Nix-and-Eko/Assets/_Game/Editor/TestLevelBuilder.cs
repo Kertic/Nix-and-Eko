@@ -176,6 +176,10 @@ namespace NixAndEko.EditorTools
             labelsGo.transform.SetParent(root.transform, false);
             labelsGo.AddComponent<NixAndEko.Util.PlayerStateLabel>();
 
+            var indGo = new GameObject("OffscreenIndicators");
+            indGo.transform.SetParent(root.transform, false);
+            indGo.AddComponent<NixAndEko.Util.OffscreenTargetIndicator>();
+
             ConfigureCamera(level, player);
 
             Selection.activeGameObject = root;
