@@ -26,12 +26,12 @@ namespace NixAndEko.Util
         }
 
         [Tooltip("World units above the player's centre to place the label.")]
-        public float verticalOffset = 1.1f;
+        public float verticalOffset = 1.6f;
         [Tooltip("On-screen font size for the label.")]
         public int fontSize = 13;
-        public Color textColor   = new Color(1f, 1f, 1f, 0.95f);
-        public Color shadowColor = new Color(0f, 0f, 0f, 0.85f);
-        public Color accentColor = new Color(1f, 0.85f, 0.35f, 1f);
+        public Color textColor   = NixAndEko.Art.Glowroot.Sand[4];
+        public Color shadowColor = NixAndEko.Art.Glowroot.Void[1];
+        public Color accentColor = NixAndEko.Art.Glowroot.Ember[1];
 
         Camera _cam;
         GUIStyle _style;

@@ -18,7 +18,8 @@ namespace NixAndEko.Player.States
 
         public override void Tick(float dt)
         {
-            if (TryMeleeOrRoll()) return;
+            if (TryAttack()) return;
+            if (TryDodge()) return;
             if (TryAirJump()) return;                                    // banked Eko-catch jump
             P.FaceMoveInput();
 

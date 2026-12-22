@@ -1,3 +1,4 @@
+using NixAndEko.Art;
 using NixAndEko.Combat;
 using NixAndEko.Util;
 using UnityEngine;
@@ -8,20 +9,18 @@ namespace NixAndEko.Player
     /// Nix's non-locomotion visual accents:
     ///
     /// <list type="bullet">
-    /// <item>A tiny blue orb — the same ball form Eko wears while zipping around on retrievals
+    /// <item>Eko as a small pool of light — the same form Eko wears while zipping around on retrievals
     /// (see <see cref="EkoOrb"/>) — that hovers around Nix's head whenever the phantom is riding
     /// with her (<see cref="Eko.Active"/> false AND <see cref="EkoSummoner.Fetching"/> false). It
     /// leaks a small trail of blue particles behind it so the "faerie-y" motion reads at a glance.
     /// The moment Eko is deployed OR sent out on a fetch, the head-orbit ball hides — the phantom
     /// is out doing something else and shouldn't visually double up next to Nix.</item>
-    /// <item>A physical arrow held in her draw hand, shown only while <see cref="Bow.HasAnyArrow"/>
-    /// is true. Tinted blue when the next shot is one of Eko's blues.</item>
+    /// <item>The soft light she carries: cool haze normally, spirit light while her trim is lit.</item>
     /// </list>
     ///
-    /// The held arrow lives under <see cref="PlayerController.spriteRoot"/> so it flips with
-    /// facing (following the hand it's in). The Eko ball lives under the player root so its orbit
-    /// isn't mirrored by facing. Both alphas track the main sprite's alpha so ghost mode dims
-    /// them alongside Nix herself.
+    /// The Eko ball lives under the player root so its orbit
+    /// isn't mirrored by facing. Its alpha tracks the main sprite's so ghost mode dims
+    /// it alongside Nix herself.
     /// </summary>
     public class PlayerVisuals : MonoBehaviour
     {
@@ -34,15 +33,15 @@ namespace NixAndEko.Player
         [Header("Eko ball (floating around Nix's head)")]
         public Transform ekoBall;
         public SpriteRenderer ekoBallRenderer;
-        public Color ekoBallColor = new Color(0.4f, 0.72f, 1f, 0.95f);
+        public Color ekoBallColor = Color.white;
         [Tooltip("Center of the orbit, in local space relative to the player root (above her head).")]
-        public Vector2 orbitCenter = new Vector2(0f, 0.55f);
+        public Vector2 orbitCenter = new Vector2(-0.1f, 1.55f);
         [Tooltip("Orbit radius in world units.")]
-        public float orbitRadius = 0.35f;
+        public float orbitRadius = 0.75f;
         [Tooltip("Vertical squash on the orbit so it reads as a hovering loop rather than a flat circle.")]
-        public float orbitVerticalScale = 0.55f;
+        public float orbitVerticalScale = 0.25f;
         [Tooltip("Radians per second around the orbit.")]
-        public float orbitSpeed = 3.2f;
+        public float orbitSpeed = 2.2f;
         [Tooltip("Small vertical bob added on top of the orbit so the ball feels alive.")]
         public float bobAmplitude = 0.06f;
         public float bobFrequency = 2.4f;
@@ -50,21 +49,21 @@ namespace NixAndEko.Player
         [Header("Eko ball trail")]
         [Tooltip("Average seconds between dropped trail particles. Randomised ±30% per drop so the " +
                  "trail doesn't march in exact time with the orbit.")]
-        public float trailInterval = 0.06f;
+        public float trailInterval = 0.14f;
         [Tooltip("Lifetime of each trail particle in seconds.")]
         public float trailLifetime = 0.35f;
         [Tooltip("Starting scale of each trail particle (world units).")]
-        public float trailStartScale = 0.18f;
+        public float trailStartScale = 0.5f;
 
-        [Header("Held arrow")]
-        public SpriteRenderer heldArrowRenderer;
-        public Color arrowNormal = new Color(0.93f, 0.95f, 1f, 1f);
-        public Color arrowBlue   = new Color(0.42f, 0.75f, 1f, 1f);
+        [Header("Light")]
+        public SpriteRenderer glow;
+        public PlayerAnimator animator;
+        public Color restingGlow = Glowroot.Alpha(Glowroot.Mist[2], 0.35f);
+        public Color litGlow = Glowroot.Alpha(Glowroot.Spirit[0], 0.55f);
+        [Tooltip("Flares to this while the arrow lands in her hand.")]
+        public Color catchGlow = Glowroot.Alpha(Glowroot.Spirit[0], 0.8f);
 
         float _nextTrailDrop;
-        static Sprite _trailSprite;
-        static Sprite TrailSprite =>
-            _trailSprite != null ? _trailSprite : (_trailSprite = SpriteFactory.SolidCircle(Color.white, 4, Color.white));
 
         void LateUpdate()
         {
@@ -103,6 +102,7 @@ namespace NixAndEko.Player
                         Color c = ekoBallColor;
                         c.a *= alpha;
                         ekoBallRenderer.color = c;
+                        ekoBallRenderer.sprite = EkoArt.At(t);
                     }
 
                     // Bleed a small trail of blue particles behind the orbit. Skipped while the
@@ -123,17 +123,11 @@ namespace NixAndEko.Player
                 }
             }
 
-            // ---- Held arrow
-            if (heldArrowRenderer != null && bow != null)
+            if (glow != null)
             {
-                bool has = bow.HasAnyArrow;
-                if (heldArrowRenderer.enabled != has) heldArrowRenderer.enabled = has;
-                if (has)
-                {
-                    Color c = bow.FiresBlueNext ? arrowBlue : arrowNormal;
-                    c.a *= alpha;
-                    heldArrowRenderer.color = c;
-                }
+                Color g = animator != null && animator.Lit ? (animator.Contact ? catchGlow : litGlow) : restingGlow;
+                g.a *= alpha;
+                glow.color = g;
             }
         }
 
@@ -154,17 +148,13 @@ namespace NixAndEko.Player
             var p = Particle.Spawn(pos, Quaternion.identity,
                                    Vector3.one * (trailStartScale * Random.Range(0.7f, 1.15f)),
                                    sortingOrder: 24);   // just under the ball (25)
-            // Override the shared quad with a circle sprite so trail dots read as tiny orbs, not
-            // rotating pixel-squares. Only touches this particle — Particle.Quad is unchanged.
-            var psr = p.GetComponent<SpriteRenderer>();
-            if (psr != null) psr.sprite = TrailSprite;
             p.velocity = back;
             p.drag = 3f;
             p.gravity = 0f;
             p.lifetime = trailLifetime * Random.Range(0.75f, 1.15f);
-            Color start = ekoBallColor; start.a *= alpha;
+            Color start = Glowroot.Alpha(Glowroot.Spirit[0], alpha);
             p.startColor = start;
-            p.endColor = new Color(ekoBallColor.r, ekoBallColor.g, ekoBallColor.b, 0f);
+            p.endColor = Glowroot.Alpha(Glowroot.Tide[3], 0f);
             p.startScale = 1f;
             p.endScale = 0.1f;
             p.Play();

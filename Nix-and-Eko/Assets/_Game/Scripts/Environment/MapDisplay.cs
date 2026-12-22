@@ -36,9 +36,9 @@ namespace NixAndEko.Environment
         [Range(0f, 40f)] public float paddingWorldUnits = 8f;
 
         [Header("Style")]
-        public Color backgroundTint = new Color(0.02f, 0.03f, 0.09f, 0.92f);
-        public Color frameColor = new Color(0.9f, 0.95f, 1f, 0.7f);
-        public Color playerColor = new Color(1f, 0.85f, 0.25f, 1f);
+        public Color backgroundTint = NixAndEko.Art.Glowroot.Alpha(NixAndEko.Art.Glowroot.Void[1], 0.94f);
+        public Color frameColor = NixAndEko.Art.Glowroot.Void[3];
+        public Color playerColor = NixAndEko.Art.Glowroot.Sand[4];
 
         bool _open;
         Rect _worldBounds;
@@ -111,17 +111,17 @@ namespace NixAndEko.Environment
             float ky = sceneMode ? _sceneKillYCached : level.killY;
             float killScreenY = WorldYToScreen(ky, panel);
             DrawRect(new Rect(panel.x, killScreenY - 1f, panel.width, 2f),
-                     new Color(1f, 0.35f, 0.35f, 0.55f));
+                     NixAndEko.Art.Glowroot.Alpha(NixAndEko.Art.Glowroot.Ember[0], 0.5f));
 
             // Spawn.
             Vector2 sp = sceneMode ? _sceneSpawnCached : level.playerSpawn;
             DrawMarker(WorldPointToScreen(sp, panel), 6f,
-                       new Color(0.4f, 1f, 0.7f, 0.9f), hollow: true);
+                       NixAndEko.Art.Glowroot.Mist[3], hollow: true);
 
             // Secondary (Eko) — hollow so it reads distinct from the player.
             if (secondary != null && secondary.gameObject.activeInHierarchy)
                 DrawMarker(WorldPointToScreen(secondary.position, panel), 6f,
-                           new Color(0.55f, 0.75f, 1f, 0.95f), hollow: true);
+                           NixAndEko.Art.Glowroot.Spirit[0], hollow: true);
 
             // Player: a pulsing filled dot so it always reads at a glance.
             if (player != null)
@@ -271,7 +271,7 @@ namespace NixAndEko.Environment
             var style = new GUIStyle(GUI.skin.label)
             {
                 fontSize = Mathf.Max(11, Mathf.RoundToInt(panel.height * 0.022f)),
-                normal = { textColor = new Color(0.9f, 0.95f, 1f, 0.85f) },
+                normal = { textColor = NixAndEko.Art.Glowroot.Mist[3] },
             };
             string help = "MAP — press Select / M / Tab to close";
             GUI.Label(new Rect(panel.x + 12f, panel.y + 8f, panel.width, 24f), help, style);
@@ -285,16 +285,18 @@ namespace NixAndEko.Environment
 
         static Color ColorFor(BlockType t) => t switch
         {
-            BlockType.OneWay => Palette.White,
+            BlockType.OneWay => Palette.OneWay,
             BlockType.MovingPlatform => Palette.Moving,
             BlockType.Hazard => Palette.Hazard,
             BlockType.Checkpoint => Palette.Checkpoint,
             BlockType.Gate => Palette.Gate,
             BlockType.TargetSwitch => Palette.Switch,
             BlockType.BreakableWall => Palette.Breakable,
-            BlockType.EnemyWalker => new Color(0.75f, 0.5f, 0.9f),
-            BlockType.EnemySlammer => new Color(1f, 0.5f, 0.5f),
-            _ => new Color(0.55f, 0.42f, 0.30f),   // ground: warm earth, readable on the dark panel
+            BlockType.EnemyWalker => NixAndEko.Art.Glowroot.Bloom[3],
+            BlockType.EnemySlammer => NixAndEko.Art.Glowroot.Bloom[4],
+            BlockType.Sign => new Color(0f, 0f, 0f, 0f),   // signs are text-only; hide on the map
+            BlockType.Door => NixAndEko.Art.Glowroot.Spirit[0],
+            _ => Palette.Ground,
         };
     }
 }

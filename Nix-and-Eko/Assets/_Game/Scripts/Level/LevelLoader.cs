@@ -1,4 +1,4 @@
-using System.Reflection;
+using NixAndEko.Art;
 using NixAndEko.Combat;
 using NixAndEko.Player;
 using NixAndEko.Util;
@@ -38,6 +38,8 @@ namespace NixAndEko.Level
         public Vector2 sceneSpawn = new Vector2(0f, 2f);
         [Tooltip("Falling below this Y respawns the player. Scene-first mode only.")]
         public float sceneKillY = -80f;
+        [Tooltip("Background palette. Scene-first mode only; a LevelData asset brings its own.")]
+        public BiomeId sceneBiome;
 
         void Start()
         {
@@ -56,11 +58,12 @@ namespace NixAndEko.Level
                 // Scene-first: LevelBlockObjects already in the scene self-configure via their
                 // own ExecuteAlways + Start. Nothing to build here; the loader just spawns the
                 // shared bits (backdrop, player, map, camera) alongside them.
+                GroundMap.FromScene();
                 spawn = sceneSpawn;
                 killY = sceneKillY;
             }
 
-            BuildScenery();
+            GlowrootStage.EnsureBackdrop(transform, level != null ? level.biome : sceneBiome);
 
             PlayerController player = null;
             if (spawnPlayer)
@@ -88,15 +91,6 @@ namespace NixAndEko.Level
             if (configureCamera) ConfigureCamera(player, spawn);
         }
 
-        /// <summary>Spawn the parallax faerie-forest backdrop (sky gradient, silhouette trees,
-        /// drifting fireflies). Parented under the loader so it retires with the level.</summary>
-        void BuildScenery()
-        {
-            var go = new GameObject("Scenery");
-            go.transform.SetParent(transform, false);
-            go.AddComponent<NixAndEko.Environment.Scenery>();
-        }
-
         /// <summary>Attach the world-map overlay (Select / M / Tab), following the player.</summary>
         void AddMap(PlayerController player)
         {
@@ -118,6 +112,12 @@ namespace NixAndEko.Level
             var go = new GameObject("PlayerStateLabels");
             go.transform.SetParent(transform, false);
             go.AddComponent<NixAndEko.Util.PlayerStateLabel>();
+
+            // Off-screen markers for Nix (during phantom mode) and every live arrow. Piggybacks
+            // on the same singleton pattern as state labels — one instance handles everything.
+            var indGo = new GameObject("OffscreenIndicators");
+            indGo.transform.SetParent(transform, false);
+            indGo.AddComponent<NixAndEko.Util.OffscreenTargetIndicator>();
         }
 
         /// <summary>Attach the pause menu overlay. Reads the Pause action directly off the shared
@@ -156,46 +156,21 @@ namespace NixAndEko.Level
         }
 
         /// <summary>
-        /// Frame the main camera the same way the editor build does: orthographic, following the
-        /// archer, with pixel-perfect upscaling when the package is present. Runtime-safe — the
-        /// PixelPerfectCamera type is resolved by reflection so there's no hard package dependency.
+        /// Frame the main camera at the native 640x360 resolution, following the archer.
         /// </summary>
         void ConfigureCamera(PlayerController player, Vector2 spawn)
         {
             var cam = Camera.main;
             if (cam == null) return;
 
-            cam.orthographic = true;
-            cam.orthographicSize = 10f;
-            cam.backgroundColor = Palette.Black;
+            GlowrootStage.ConfigureCamera(cam);
             cam.transform.position = new Vector3(spawn.x, spawn.y + 3f, -10f);
-
-            var type = System.Type.GetType("UnityEngine.U2D.PixelPerfectCamera, Unity.2D.PixelPerfect.Runtime")
-                       ?? System.Type.GetType("UnityEngine.U2D.PixelPerfectCamera, Unity.RenderPipelines.Universal.Runtime");
-            if (type != null && cam.GetComponent(type) == null)
-            {
-                var ppc = cam.gameObject.AddComponent(type);
-                TrySet(ppc, "assetsPPU", SpriteFactory.PPU);
-                TrySet(ppc, "refResolutionX", 384);
-                TrySet(ppc, "refResolutionY", 216);
-                TrySet(ppc, "upscaleRT", true);
-                TrySet(ppc, "pixelSnapping", true);
-            }
 
             var follow = cam.GetComponent<CameraFollow>();
             if (follow == null) follow = cam.gameObject.AddComponent<CameraFollow>();
             // Eko is a second PlayerController sharing the scene now, so this has to be explicit —
             // CameraFollow's own "find any PlayerController" fallback can no longer tell them apart.
             if (player != null) follow.target = player.transform;
-        }
-
-        static void TrySet(Object target, string field, object value)
-        {
-            var t = target.GetType();
-            var p = t.GetProperty(field, BindingFlags.Public | BindingFlags.Instance);
-            if (p != null && p.CanWrite) { p.SetValue(target, value); return; }
-            var f = t.GetField(field, BindingFlags.Public | BindingFlags.Instance);
-            if (f != null) f.SetValue(target, value);
         }
     }
 }

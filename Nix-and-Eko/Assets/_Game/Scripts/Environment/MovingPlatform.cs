@@ -21,16 +21,19 @@ namespace NixAndEko.Environment
         public bool pingPong = true;
 
         Rigidbody2D _rb;
+        Collider2D _col;
         Vector2[] _points;
         int _index;
         int _dir = 1;
         float _waitTimer;
         Vector2 _prevPos;
         readonly HashSet<Rigidbody2D> _riders = new HashSet<Rigidbody2D>();
+        static readonly Collider2D[] _overlapBuf = new Collider2D[8];
 
         void Awake()
         {
             _rb = GetComponent<Rigidbody2D>();
+            _col = GetComponent<Collider2D>();
             _rb.bodyType = RigidbodyType2D.Kinematic;
             _rb.interpolation = RigidbodyInterpolation2D.Interpolate;
 
@@ -67,6 +70,14 @@ namespace NixAndEko.Environment
 
             _rb.MovePosition(next);
 
+            // Refresh the rider set from an overlap sweep just above the top surface. Collision
+            // events are unreliable on a horizontal ride: the platform and its rider both live
+            // exactly on the touch line, and a fixed-step teleport can slip below Unity's
+            // contact-generation threshold for a step at a time — the rider vanishes from
+            // _riders and stops being carried. Sweeping the same strip every FixedUpdate keeps
+            // the set correct regardless of whether collision events happened to fire.
+            RefreshRidersFromOverlap();
+
             // Carry riders by our delta.
             Vector2 delta = next - _prevPos;
             if (delta.sqrMagnitude > 0f)
@@ -74,6 +85,30 @@ namespace NixAndEko.Environment
                     if (r != null) r.position += delta;
 
             _prevPos = next;
+        }
+
+        void RefreshRidersFromOverlap()
+        {
+            _riders.Clear();
+            if (_col == null) return;
+
+            Vector2 halfSize = _col.bounds.extents;
+            // Strip a hair above the top edge — thin enough that jumping past doesn't get you
+            // caught, thick enough that a resting foot always overlaps.
+            Vector2 center = _rb.position + new Vector2(0f, halfSize.y + 0.06f);
+            Vector2 size = new Vector2(halfSize.x * 2f - 0.04f, 0.15f);
+
+            var filter = new ContactFilter2D { useTriggers = false };
+            filter.NoFilter();
+            int n = Physics2D.OverlapBox(center, size, 0f, filter, _overlapBuf);
+            for (int i = 0; i < n; i++)
+            {
+                var hit = _overlapBuf[i];
+                if (hit == null || hit == _col) continue;
+                var rb = hit.attachedRigidbody;
+                if (rb != null && rb.bodyType == RigidbodyType2D.Dynamic)
+                    _riders.Add(rb);
+            }
         }
 
         void Advance()
@@ -90,23 +125,9 @@ namespace NixAndEko.Environment
             _waitTimer = waitTime;
         }
 
-        void OnCollisionEnter2D(Collision2D c) => TryAddRider(c);
-        void OnCollisionStay2D(Collision2D c) => TryAddRider(c);
-        void OnCollisionExit2D(Collision2D c)
-        {
-            var rb = c.rigidbody;
-            if (rb != null) _riders.Remove(rb);
-        }
-
-        void TryAddRider(Collision2D c)
-        {
-            if (c.rigidbody == null) return;
-            // Only carry things resting on top: the rider's base is at/above our top surface.
-            float ourTop = _rb != null ? _rb.position.y + GetComponent<Collider2D>().bounds.extents.y
-                                        : transform.position.y;
-            if (c.collider.bounds.min.y >= ourTop - 0.15f)
-                _riders.Add(c.rigidbody);
-        }
+        // Collision-event rider registration was replaced by RefreshRidersFromOverlap above —
+        // the overlap sweep is authoritative each FixedUpdate, so an off-frame collision event
+        // (or a missed one during a fast horizontal ride) can't leave the rider set stale.
 
         void OnDrawGizmosSelected()
         {

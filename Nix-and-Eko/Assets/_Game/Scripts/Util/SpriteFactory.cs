@@ -183,6 +183,40 @@ namespace NixAndEko.Util
             return ToSprite(tex, new Vector2(0.1f, 0.5f)); // pivot near the nock
         }
 
+        /// <summary>
+        /// A horizontal energy beam pointing +X: a bright white-blue core surrounded by a
+        /// coloured glow that fades to transparent at the tips. Used for Eko's spectral shots
+        /// and Nix's bonus-slot shots (both drawn as beams instead of arrows so the two ammo
+        /// types read differently at a glance).
+        /// </summary>
+        public static Sprite Beam(Color glow, Color core, int w = 24, int h = 5)
+        {
+            var tex = NewTex(w, h);
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                tex.SetPixel(x, y, Color.clear);
+
+            float midY = (h - 1) * 0.5f;
+            for (int x = 0; x < w; x++)
+            {
+                // Bright at the middle, fading toward each end so the beam has a "spark" shape.
+                float lenT = 1f - Mathf.Abs((x + 0.5f) / w - 0.5f) * 2f;
+                float alphaLen = Mathf.Pow(Mathf.Clamp01(lenT), 0.6f);
+
+                for (int y = 0; y < h; y++)
+                {
+                    float d = Mathf.Abs(y - midY) / Mathf.Max(1f, midY);
+                    // Core takes the centre row(s); glow rings it and fades to transparent.
+                    Color c = d < 0.35f ? core : glow;
+                    c.a = Mathf.Clamp01((1f - d * 0.9f) * alphaLen);
+                    tex.SetPixel(x, y, c);
+                }
+            }
+
+            tex.Apply();
+            return ToSprite(tex, new Vector2(0.5f, 0.5f));
+        }
+
         static Texture2D NewTex(int w, int h)
         {
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)

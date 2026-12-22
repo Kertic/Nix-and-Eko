@@ -20,7 +20,7 @@ namespace NixAndEko.Player
         public PlayerController player;
 
         [Header("Placement")]
-        public Vector2 offset = new Vector2(0f, 0.72f);
+        public Vector2 offset = new Vector2(0f, 1.3f);
         public int widthPixels = 26;
         [Tooltip("Vertical thickness of the bar strip, in pixels.")]
         public int thicknessPixels = 3;
@@ -28,7 +28,7 @@ namespace NixAndEko.Player
         public int arcPixels = 3;
 
         [Header("Color")]
-        public Color backColor = new Color(0f, 0f, 0f, 0.8f);
+        public Color backColor = NixAndEko.Art.Glowroot.Void[1];
         public Color fillColor = Palette.Blue;
         [Tooltip("Fill tints toward this color as fuel runs low.")]
         public Color lowFillColor = Palette.Red;

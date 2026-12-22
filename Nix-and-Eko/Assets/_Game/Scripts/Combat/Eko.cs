@@ -1,3 +1,4 @@
+using NixAndEko.Art;
 using NixAndEko.Environment;
 using NixAndEko.Player;
 using NixAndEko.Util;
@@ -42,8 +43,8 @@ namespace NixAndEko.Combat
         public float previewDistance = 40f;
         [Tooltip("How far off Eko the reticle sits along the current aim.")]
         public float indicatorDistance = 1.4f;
-        public Color previewColor = new Color(0.35f, 0.75f, 1f, 0.9f);
-        public Color aimColor     = new Color(0.35f, 0.75f, 1f, 1f);
+        public Color previewColor = Glowroot.Spirit[0];
+        public Color aimColor     = Glowroot.Spirit[0];
 
         [Header("Aim assist (homing)")]
         [Tooltip("Perpendicular tolerance (world units) for the phantom's shot to home in on a " +
@@ -54,7 +55,7 @@ namespace NixAndEko.Combat
         [Tooltip("Along-aim maximum distance for aim assist to engage.")]
         public float assistMaxDistance = 30f;
 
-        static readonly Color phantomTint = new Color(0.4f, 0.85f, 1f, 0.85f);
+        static readonly Color burstColor = Glowroot.Spirit[0];
         const int PhantomSortingOrder = 11;
         const float CatchHitstop = 0.1f;
 
@@ -70,6 +71,11 @@ namespace NixAndEko.Combat
         /// (waiting for Nix to touch ground before it orbs home).</summary>
         public bool AimUiVisible { get; set; }
 
+        /// <summary>How gathered the copy is: 0 = still a point of light, 1 = Nix's full pose.</summary>
+        public float GatherT { get; set; } = 1f;
+        /// <summary>Has this summoning already fired its shot?</summary>
+        public bool HasLoosed { get; private set; }
+
         void Awake() => HideAimUI();
 
         // ------------------------------------------------------------------ lifecycle
@@ -82,14 +88,15 @@ namespace NixAndEko.Combat
             {
                 sprite.enabled = true;
                 sprite.sortingOrder = PhantomSortingOrder;
-                if (sprite.sprite == null) sprite.sprite = ArcherSprites.IdleFrames[0];
-                sprite.color = phantomTint;
+                sprite.color = Color.white;
 
                 float mag = Mathf.Abs(sprite.transform.localScale.x);
                 if (mag < 0.01f) mag = 1f;
                 sprite.transform.localScale = new Vector3(mag * (facing >= 0 ? 1 : -1), 1f, 1f);
             }
 
+            GatherT = 1f;
+            HasLoosed = false;
             Active = true;
             gameObject.SetActive(true);
             Sfx.Play(Sfx.Id.EkoSpawn);
@@ -101,8 +108,6 @@ namespace NixAndEko.Combat
             Active = false;
             HideAimUI();
             if (trajectory != null) trajectory.positionCount = 0;
-            // Restore full scale in case a morph tween left us mid-transition.
-            transform.localScale = Vector3.one;
             gameObject.SetActive(false);
         }
 
@@ -118,7 +123,7 @@ namespace NixAndEko.Combat
         public void Vanish()
         {
             if (!Active) return;
-            Particle.Burst(transform.position, phantomTint, 16, 6f, 0.4f, 0.8f);
+            Particle.Burst(transform.position, burstColor, 16, 6f, 0.4f, 0.8f);
             Sfx.Play(Sfx.Id.EkoZip, 0.75f);
             Dismiss();
         }
@@ -128,8 +133,6 @@ namespace NixAndEko.Combat
         {
             if (!Active || sprite == null) return;
             if (PauseMenu.IsGameplayPaused) { HideAimUI(); return; }
-
-            if (sprite.color != phantomTint) sprite.color = phantomTint;
 
             if (AimUiVisible)
             {
@@ -169,7 +172,7 @@ namespace NixAndEko.Combat
             }
 
             trajectory.positionCount = 2;
-            trajectory.SetPosition(0, origin);
+            trajectory.SetPosition(0, origin + AimDirection * Mathf.Min(1.5f, Vector2.Distance(origin, end)));
             trajectory.SetPosition(1, end);
             trajectory.startColor = previewColor;
             trajectory.endColor = new Color(previewColor.r, previewColor.g, previewColor.b, 0f);
@@ -189,6 +192,7 @@ namespace NixAndEko.Combat
                 return null;
             }
 
+            HasLoosed = true;
             Quaternion rot = Quaternion.FromToRotation(Vector3.right, AimDirection);
             Arrow arrow = Instantiate(arrowPrefab, transform.position, rot);
             arrow.gameObject.SetActive(true);

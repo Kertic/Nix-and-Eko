@@ -52,7 +52,7 @@ namespace NixAndEko.Util
         {
             if (!_enabledThisFrame) return;
             var style = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold };
-            style.normal.textColor = Color.white;
+            style.normal.textColor = NixAndEko.Art.Glowroot.Mist[3];
 
             // Anchored to the right so the top-left stays clear for the always-on player HUD
             // (health bar + Eko-presence indicator). 10 px margin from the right edge.

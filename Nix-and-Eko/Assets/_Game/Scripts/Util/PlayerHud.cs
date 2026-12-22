@@ -1,3 +1,4 @@
+using NixAndEko.Art;
 using NixAndEko.Combat;
 using NixAndEko.Environment;
 using NixAndEko.Player;
@@ -6,10 +7,9 @@ using UnityEngine;
 namespace NixAndEko.Util
 {
     /// <summary>
-    /// Always-on top-left HUD: Nix's health bar and a small "Eko is riding with me" indicator.
-    /// A little dark grey hole fills with a soft blue light while Eko is dormant (not summoned)
-    /// so at a glance the player can tell whether the phantom is currently deployed. Kept as
-    /// IMGUI to match the pause menu / debug HUD stack — no Canvas to wire up.
+    /// Always-on top-left HUD: Nix's health as a row of embers, and a socket that Eko glows in while
+    /// they are riding with her. Small lit shapes rather than bars, drawn at the game's own pixel
+    /// size. Kept as IMGUI to match the pause menu / debug HUD stack — no Canvas to wire up.
     /// </summary>
     public class PlayerHud : MonoBehaviour
     {
@@ -18,25 +18,15 @@ namespace NixAndEko.Util
         public EkoSummoner summoner;
         public Eko eko;
 
-        [Header("Health bar")]
-        public Vector2 origin = new Vector2(16f, 16f);
-        public Vector2 barSize = new Vector2(220f, 18f);
-        public Color barBack = new Color(0.05f, 0.06f, 0.1f, 0.9f);
-        public Color barFrame = new Color(0f, 0f, 0f, 0.9f);
-        public Color barFill = new Color(0.92f, 0.28f, 0.32f, 1f);
-        public Color barFillLow = new Color(1f, 0.55f, 0.4f, 1f);
+        [Header("Layout (native pixels)")]
+        public Vector2 origin = new Vector2(12f, 10f);
+        public int emberSpacing = 12;
 
-        [Header("Eko indicator")]
-        public float holeDiameter = 24f;
-        public float holeGap = 8f;
-        public Color holeRim = new Color(0f, 0f, 0f, 0.9f);
-        public Color holeInside = new Color(0.18f, 0.19f, 0.24f, 1f);
-        public Color glowCore = new Color(0.95f, 0.99f, 1f, 1f);
-        public Color glowMid = new Color(0.55f, 0.85f, 1f, 0.85f);
-        public Color glowOuter = new Color(0.3f, 0.7f, 1f, 0.45f);
+        const int Cell = 11, Socket = 21;
 
-        Texture2D _fill;
+        Sprite _lit, _spent, _socket;
         int _curHp, _maxHp;
+        float _lostAt = -9f;
 
         void Awake()
         {
@@ -49,119 +39,69 @@ namespace NixAndEko.Util
         void Update()
         {
             // Poll rather than subscribe — matches DebugHud and side-steps the AddComponent
-            // ordering where OnEnable runs before the loader assigns `health`. Cheap: one
-            // property read and a config lookup per frame.
-            if (health != null)
-            {
-                _curHp = health.Current;
-                _maxHp = health.config != null ? health.config.maxHealth : Mathf.Max(_maxHp, 1);
-                if (_maxHp <= 0) _maxHp = 5;
-            }
-        }
-
-        void EnsureFill()
-        {
-            if (_fill != null) return;
-            _fill = new Texture2D(1, 1, TextureFormat.RGBA32, false);
-            _fill.SetPixel(0, 0, Color.white);
-            _fill.filterMode = FilterMode.Point;
-            _fill.Apply();
+            // ordering where OnEnable runs before the loader assigns `health`.
+            if (health == null) return;
+            if (health.Current < _curHp) _lostAt = Time.unscaledTime;
+            _curHp = health.Current;
+            _maxHp = health.config != null ? health.config.maxHealth : Mathf.Max(_maxHp, 1);
         }
 
         void OnGUI()
         {
             if (PauseMenu.IsGameplayPaused) return;   // hide while the pause menu is up
-            if (health == null) return;
-            EnsureFill();
+            if (health == null || Event.current.type != EventType.Repaint) return;
+            if (_lit == null) Paint();
 
-            DrawHealthBar();
-            DrawEkoIndicator();
-        }
+            int px = Mathf.Max(1, Mathf.RoundToInt(Screen.height / (float)Glowroot.ScreenH));
+            bool ekoHome = eko == null || !eko.Active;
 
-        void DrawHealthBar()
-        {
-            if (_maxHp <= 0) return;   // Health hasn't reported yet; skip a frame
-
-            float x = origin.x, y = origin.y;
-            float w = barSize.x, h = barSize.y;
-            float frac = Mathf.Clamp01((float)_curHp / _maxHp);
-
-            // frame + backdrop
-            DrawRect(new Rect(x - 3f, y - 3f, w + 6f, h + 6f), barFrame);
-            DrawRect(new Rect(x, y, w, h), barBack);
-
-            // fill (colour tilts warmer as health drops so a low bar reads at a glance)
-            Color fill = Color.Lerp(barFillLow, barFill, frac);
-            DrawRect(new Rect(x, y, w * frac, h), fill);
-
-            // segment ticks so each hit is a visible notch, not a smooth drain
-            if (_maxHp > 1)
+            Draw(_socket, origin.x, origin.y, px);
+            if (ekoHome)
             {
-                Color tick = new Color(0f, 0f, 0f, 0.55f);
-                for (int i = 1; i < _maxHp; i++)
-                {
-                    float tx = x + (w / _maxHp) * i;
-                    DrawRect(new Rect(tx - 1f, y, 1f, h), tick);
-                }
+                // Eko's cell is larger than the socket: centre one on the other.
+                Sprite s = EkoArt.At(Time.unscaledTime);
+                Draw(s, origin.x + (Socket - s.rect.width) / 2, origin.y + (Socket - s.rect.height) / 2, px);
             }
 
-            var style = new GUIStyle(GUI.skin.label) { fontSize = 12, fontStyle = FontStyle.Bold };
-            style.normal.textColor = new Color(1f, 1f, 1f, 0.95f);
-            GUI.Label(new Rect(x + w + 8f, y + 1f, 80f, h), $"{_curHp}/{_maxHp}", style);
-        }
-
-        void DrawEkoIndicator()
-        {
-            float d = holeDiameter;
-            float x = origin.x + d * 0.5f;
-            float y = origin.y + barSize.y + holeGap + d * 0.5f;
-            Vector2 c = new Vector2(x, y);
-
-            // Dark rim + inside hole — always drawn, so the empty state still reads as a socket.
-            DrawCircle(c, d * 0.5f + 2f, holeRim);
-            DrawCircle(c, d * 0.5f, holeInside);
-
-            bool ekoWithNix = eko == null || !eko.Active;
-            if (!ekoWithNix) return;
-
-            // Gentle pulse so the blue light reads as alive, not painted-on. Uses unscaledTime so
-            // hitstop / pause-menu freeze doesn't stop the breath (pause is short-circuited above
-            // anyway, so this really just matters during hitstop).
-            float pulse = 0.85f + 0.15f * Mathf.Sin(Time.unscaledTime * 3.2f);
-            Color outer = glowOuter; outer.a *= pulse;
-            Color mid   = glowMid;   mid.a   *= pulse;
-            Color core  = glowCore;  core.a  *= pulse;
-
-            DrawCircle(c, d * 0.5f,           outer);
-            DrawCircle(c, d * 0.36f,          mid);
-            DrawCircle(c, d * 0.22f * pulse,  core);
-        }
-
-        void DrawRect(Rect r, Color c)
-        {
-            Color prev = GUI.color;
-            GUI.color = c;
-            GUI.DrawTexture(r, _fill);
-            GUI.color = prev;
-        }
-
-        /// <summary>Rough IMGUI filled circle — one horizontal strip per row. Cheap enough at
-        /// ~50 rows per frame for a 25-radius disc, and no external mesh needed.</summary>
-        void DrawCircle(Vector2 center, float radius, Color color)
-        {
-            if (radius <= 0.5f) return;
-            Color prev = GUI.color;
-            GUI.color = color;
-            int r = Mathf.CeilToInt(radius);
-            float r2 = radius * radius;
-            for (int dy = -r; dy <= r; dy++)
+            for (int i = 0; i < _maxHp; i++)
             {
-                float dxF = Mathf.Sqrt(Mathf.Max(0f, r2 - dy * dy));
-                int dx = Mathf.RoundToInt(dxF);
-                if (dx <= 0) continue;
-                GUI.DrawTexture(new Rect(center.x - dx, center.y + dy, dx * 2f, 1f), _fill);
+                bool lit = i < _curHp;
+                // The one just lost blinks out instead of simply vanishing.
+                if (i == _curHp && Time.unscaledTime - _lostAt < .5f) lit = (int)((Time.unscaledTime - _lostAt) * 16f) % 2 == 0;
+                Draw(lit ? _lit : _spent, origin.x + Socket + 5 + i * emberSpacing, origin.y + (Socket - Cell) / 2, px);
             }
-            GUI.color = prev;
+        }
+
+        static void Draw(Sprite s, float x, float y, int px) =>
+            GUI.DrawTexture(new Rect(Mathf.Round(x) * px, Mathf.Round(y) * px, s.rect.width * px, s.rect.height * px), s.texture);
+
+        void Paint()
+        {
+            _lit = Ember(Glowroot.Void[1], Glowroot.Ember[0], Glowroot.Ember[1], Glowroot.Ember[2]);
+            _spent = Ember(Glowroot.Void[1], Glowroot.Stone[0], Glowroot.Stone[0], Glowroot.Stone[1]);
+            var c = new PixelCanvas(Socket, Socket);
+            c.Disc(10, 10, 10.3f, Glowroot.Void[3]);
+            c.Disc(10, 10, 9.2f, Glowroot.Void[1]);
+            _socket = c.ToSprite();
+        }
+
+        /// <summary>A small flame-cut diamond with a dark edge, so it holds up over any backdrop.</summary>
+        static Sprite Ember(Color32 edge, Color32 rim, Color32 body, Color32 core)
+        {
+            var c = new PixelCanvas(Cell, Cell);
+            for (int y = 0; y < Cell; y++)
+            for (int x = 0; x < Cell; x++)
+            {
+                float d = Mathf.Abs(x - 5) * 1.35f + Mathf.Abs(y - 5);
+                if (d <= 5.4f) c.Set(x, y, d > 4.1f ? edge : d > 2.8f ? rim : d > 1.2f ? body : core);
+            }
+            return c.ToSprite();
+        }
+
+        void OnDestroy()
+        {
+            foreach (var s in new[] { _lit, _spent, _socket })
+                if (s != null) { Destroy(s.texture); Destroy(s); }
         }
     }
 }

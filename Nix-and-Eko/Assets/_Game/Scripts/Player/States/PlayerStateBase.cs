@@ -1,4 +1,6 @@
+using NixAndEko.Combat;
 using NixAndEko.Core;
+using NixAndEko.Util;
 using UnityEngine;
 
 namespace NixAndEko.Player.States
@@ -20,17 +22,45 @@ namespace NixAndEko.Player.States
         // --- Transition helpers shared across states ---
 
         /// <summary>
-        /// Nix Melee (R1 / RMB): with an arrow in hand it starts the melee combo; unarmed and
-        /// grounded it starts a roll (airborne + unarmed does nothing yet). No-ops during an input
-        /// lock (e.g. a recoil burst) so it can't cancel a launch. Returns true if it changed state.
+        /// Nix Attack (Square / Q / R1 / RMB): the button is context-sensitive. If the last-fired
+        /// arrow is stuck out as a pickup, <see cref="Combat.EkoSummoner"/> claims the press as a
+        /// tether dash and this stays silent so the two don't double-fire on the same frame.
+        /// Otherwise, with an arrow in hand it starts a melee swing. Empty-handed with no stuck
+        /// arrow to grapple to is a no-op — rolling / dodging is on the dedicated Dodge button
+        /// (see <see cref="TryDodge"/>) so it's never conflated with a swing.
         /// </summary>
-        protected bool TryMeleeOrRoll()
+        protected bool TryAttack()
         {
-            if (!In.MeleePressed || P.InputLockTimer > 0f) return false;
+            if (!In.AttackPressed || P.InputLockTimer > 0f) return false;
+            if (TetherWouldFire()) return false;
 
             if (P.HasArrow) { P.Machine.ChangeState(P.Melee); return true; }
-            if (P.Grounded) { P.Machine.ChangeState(P.Roll); return true; }
             return false;
+        }
+
+        /// <summary>
+        /// Nix Dodge (Circle / LeftShift): grounded roll. Own button now, so a swing press and a
+        /// dodge press are never confused. Airborne is a no-op (there's no air-dodge yet).
+        /// </summary>
+        protected bool TryDodge()
+        {
+            if (!In.DodgePressed || P.InputLockTimer > 0f) return false;
+            if (!P.Grounded) return false;
+            P.Machine.ChangeState(P.Roll);
+            return true;
+        }
+
+        /// <summary>Would EkoSummoner claim this frame's Attack press for a tether dash? Same
+        /// gate <see cref="Combat.EkoSummoner.TickIdle"/> checks — kept in one place would be
+        /// cleaner, but the two live in different classes and this is the cheaper coupling.</summary>
+        bool TetherWouldFire()
+        {
+            if (!PlayerAbilities.MakeShade) return false;
+            var summoner = P.GetComponent<EkoSummoner>();
+            if (summoner == null || summoner.DashSpentThisAirtime || summoner.Fetching) return false;
+            var bow = P.GetComponentInChildren<Bow>();
+            var a = bow != null ? bow.LastFiredArrow : null;
+            return a != null && a.IsPickup;
         }
 
         /// <summary>

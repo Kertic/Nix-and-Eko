@@ -9,7 +9,8 @@ namespace NixAndEko.Player.States
 
         public override void Tick(float dt)
         {
-            if (TryMeleeOrRoll()) return;
+            if (TryAttack()) return;
+            if (TryDodge()) return;
             if (TryButtonJump()) return;
             if (!P.Grounded) { P.Machine.ChangeState(P.Fall); return; }
             if (In.CrouchHeld) { P.Machine.ChangeState(P.Crouch); return; }

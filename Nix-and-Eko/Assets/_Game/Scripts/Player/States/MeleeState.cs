@@ -33,15 +33,12 @@ namespace NixAndEko.Player.States
             _chainQueued = false;
             _lunged = false;
             P.MeleePose = _hit;
+            P.MeleeProgress = 0f;
             P.FaceMoveInput();
 
             // Swipe, thrust, overhead — the overhead reads heavier (lower pitch).
             Sfx.Play(Sfx.Id.Melee, _hit == 2 ? 0.85f : 1f + _hit * 0.08f);
 
-            // Blade smear — a fading crescent arc traced across the swing, so the strike reads
-            // as a real slash rather than an invisible hitbox. Sits at Nix's centre; the shape
-            // depends on which hit of the combo this is (swipe / thrust / overhead).
-            MeleeSmear.Play(P.transform.position, P.Facing, _hit, Cfg.meleeRange, Cfg.meleeHitDuration + 0.05f);
         }
 
         public override void Tick(float dt)
@@ -49,15 +46,18 @@ namespace NixAndEko.Player.States
             _timer += dt;
             float dur = Mathf.Max(0.01f, Cfg.meleeHitDuration);
             float frac = _timer / dur;
+            P.MeleeProgress = frac;
 
             if (!_didHit && frac >= Cfg.meleeActiveStart && frac <= Cfg.meleeActiveEnd)
             {
                 DoHitbox();
+                // The smear appears on the active hit itself, over the matching drawn frame.
+                MeleeSmear.Play(P.transform.position, P.Facing, _hit, Cfg.meleeRange, dur * (Cfg.meleeActiveEnd - Cfg.meleeActiveStart));
                 _didHit = true;
             }
 
             // Buffer a chain once the swing is underway.
-            if (In.MeleePressed && frac >= Cfg.meleeActiveStart) _chainQueued = true;
+            if (In.AttackPressed && frac >= Cfg.meleeActiveStart) _chainQueued = true;
 
             if (_timer >= dur)
             {

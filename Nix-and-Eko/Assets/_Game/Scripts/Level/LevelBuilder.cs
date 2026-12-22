@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using NixAndEko.Art;
 using NixAndEko.Combat;
 using NixAndEko.Environment;
 using NixAndEko.Util;
@@ -7,9 +8,9 @@ using UnityEngine;
 namespace NixAndEko.Level
 {
     /// <summary>
-    /// Turns a <see cref="LevelData"/> asset into live GameObjects, styled as an enchanted
-    /// forest: mossy earth with grass-and-vine caps, weathered planks, bramble spikes, carved
-    /// runestone gates and cracked crystal. Used by the level editor to preview edits and by
+    /// Turns a <see cref="LevelData"/> asset into live GameObjects, styled as the
+    /// Ironwood: dark earth under blood-red leaf litter, floating turf, ember-tipped thorns, brick
+    /// gates and cracked crystal. Used by the level editor to preview edits and by
     /// <see cref="LevelLoader"/> at runtime, so what you author is exactly what you play.
     /// </summary>
     public static class LevelBuilder
@@ -24,6 +25,11 @@ namespace NixAndEko.Level
             var rootGo = new GameObject(GeometryRootName);
             rootGo.transform.SetParent(parent, false);
             Transform root = rootGo.transform;
+
+            // Every block is painted knowing where the solid ground around it is.
+            GroundMap.Clear();
+            foreach (var b in data.blocks)
+                if (b.type == BlockType.Ground) GroundMap.Add(new Rect(b.position - b.size / 2, b.size));
 
             // Gates are created first so switches can wire themselves to them by link id.
             var gatesByLink = new Dictionary<int, List<Gate>>();
@@ -53,10 +59,11 @@ namespace NixAndEko.Level
                         break;
                     case BlockType.EnemyWalker: CreateEnemyWalker(b, root, groundLayer); break;
                     case BlockType.EnemySlammer: CreateEnemySlammer(b, root); break;
+                    case BlockType.Sign: CreateSign(b, root); break;
+                    case BlockType.Door: CreateDoor(b, root); break;
                 }
             }
 
-            CreateBackdrop(data, root);
             return root;
         }
 
@@ -85,7 +92,7 @@ namespace NixAndEko.Level
             return go;
         }
 
-        /// <summary>Grass, vines and the odd glowing spore along the top edge of solid ground.</summary>
+        /// <summary>Fallen leaves along the top edge of solid ground.</summary>
         static void AddGrassCap(GameObject parent, Vector2 size, int seed)
         {
             var cap = new GameObject("GrassCap");
@@ -135,7 +142,7 @@ namespace NixAndEko.Level
         static void CreateMoving(LevelBlock b, Transform parent, int layer)
         {
             var go = CreateBlockObject("MovingPlatform", parent, b.position, b.size,
-                                       ProceduralSprite.Shape.Plank, layer, 1, SeedFor(b));
+                                       ProceduralSprite.Shape.Lift, layer, 1, SeedFor(b));
             go.AddComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Kinematic;
             var mp = go.AddComponent<MovingPlatform>();
             mp.localOffset = b.patrolOffset;
@@ -187,9 +194,6 @@ namespace NixAndEko.Level
 
             var ps = go.AddComponent<ProceduralSprite>();
             ps.shape = ProceduralSprite.Shape.Target;
-            ps.primary = Palette.Switch;
-            ps.secondary = Palette.White;
-            ps.pixelsX = 16; ps.pixelsY = 16;
             ps.Rebuild();
 
             var col = go.AddComponent<CircleCollider2D>();
@@ -241,6 +245,44 @@ namespace NixAndEko.Level
             return (go, sr);
         }
 
+        /// <summary>Trigger portal that teleports the player to the block's <see cref="LevelBlock.target"/>.
+        /// Drawn as a spirit-lit archway so it reads as a door, distinct from the earthy gates
+        /// switches drop. Trigger collider matches the block's bounds so any part of Nix that
+        /// crosses the archway fires the teleport.</summary>
+        static void CreateDoor(LevelBlock b, Transform parent)
+        {
+            var go = new GameObject("Door");
+            go.transform.SetParent(parent, false);
+            go.transform.position = b.position;
+
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sortingOrder = 4;
+
+            var ps = go.AddComponent<ProceduralSprite>();
+            ps.shape = ProceduralSprite.Shape.Portal;
+            ps.tiledSize = b.size;
+            ps.Rebuild();
+
+            var col = go.AddComponent<BoxCollider2D>();
+            col.size = b.size;
+            col.isTrigger = true;
+
+            var door = go.AddComponent<Door>();
+            door.target = b.target;
+        }
+
+        /// <summary>Invisible marker whose only job is to host a <see cref="NixAndEko.Util.RoomSign"/>
+        /// that draws the block's <see cref="LevelBlock.note"/> as floating world-space text. No
+        /// collider, no sprite — the label alone is the payload.</summary>
+        static void CreateSign(LevelBlock b, Transform parent)
+        {
+            var go = new GameObject("Sign");
+            go.transform.SetParent(parent, false);
+            go.transform.position = b.position;
+            var sign = go.AddComponent<NixAndEko.Util.RoomSign>();
+            sign.text = b.note;
+        }
+
         static void CreateEnemyWalker(LevelBlock b, Transform parent, int groundLayer)
         {
             var (go, sr) = CreateEnemyBase(b, parent, "EnemyWalker",
@@ -256,50 +298,6 @@ namespace NixAndEko.Level
                                            EnemySprites.SlammerIdle, new Vector2(0.9f, 0.85f), 4);
             var slammer = go.AddComponent<EnemySlammer>();
             slammer.sprite = sr;
-        }
-
-        // ---------------------------------------------------------------- backdrop
-        /// <summary>
-        /// Two layers of tree silhouettes behind the level, dark to light with distance, so the
-        /// play space reads as a forest interior rather than a void.
-        /// </summary>
-        static void CreateBackdrop(LevelData data, Transform parent)
-        {
-            if (data.blocks.Count == 0) return;
-
-            Bounds bounds = new Bounds(data.blocks[0].position, Vector3.zero);
-            foreach (var b in data.blocks) bounds.Encapsulate(new Bounds(b.position, b.size));
-
-            var backdrop = new GameObject("Backdrop");
-            backdrop.transform.SetParent(parent, false);
-
-            Color[] layerColors = { new Color(0.05f, 0.10f, 0.10f), new Color(0.08f, 0.17f, 0.15f) };
-            float[] layerY = { bounds.min.y + 2f, bounds.min.y + 0.5f };
-            float[] layerScale = { 1.6f, 1.0f };
-            int[] layerOrder = { -30, -20 };
-            float[] spacing = { 13f, 8f };
-
-            for (int layer = 0; layer < 2; layer++)
-            {
-                int i = 0;
-                for (float x = bounds.min.x - 10f; x < bounds.max.x + 10f; x += spacing[layer], i++)
-                {
-                    int seed = layer * 131 + i * 17;
-                    float jitter = (PixelArt.Noise(i, layer, 5) - 0.5f) * spacing[layer] * 0.6f;
-                    float h = Mathf.Lerp(18f, 34f, PixelArt.Noise(i, layer, 9)) * layerScale[layer];
-
-                    var tree = new GameObject("Tree");
-                    tree.transform.SetParent(backdrop.transform, false);
-                    tree.transform.position = new Vector3(x + jitter, layerY[layer] + h * 0.5f, 0f);
-
-                    var sr = tree.AddComponent<SpriteRenderer>();
-                    sr.sortingOrder = layerOrder[layer];
-                    sr.sprite = TileArt.TreeSilhouette(
-                        Mathf.RoundToInt(Mathf.Lerp(40f, 70f, PixelArt.Noise(i, layer, 3))),
-                        Mathf.RoundToInt(h * SpriteFactory.PPU / 2f),
-                        layerColors[layer], seed);
-                }
-            }
         }
     }
 }

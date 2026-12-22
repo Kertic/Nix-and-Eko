@@ -79,11 +79,11 @@ namespace NixAndEko.Combat
         [Header("Indicator feel")]
         public float indicatorDistance = 1.4f;
         [Tooltip("Reticle tint while holding an arrow (ready to fire).")]
-        public Color readyColor = new Color(1f, 0.9f, 0.5f, 1f);
+        public Color readyColor = NixAndEko.Art.Glowroot.Sand[4];
         [Tooltip("Reticle tint when empty — aim still shows (greyed) so Eko can be lined up.")]
-        public Color noAmmoColor = new Color(0.55f, 0.6f, 0.7f, 0.5f);
+        public Color noAmmoColor = NixAndEko.Art.Glowroot.Alpha(NixAndEko.Art.Glowroot.Stone[3], 0.6f);
         [Tooltip("Trajectory / reticle tint applied when Nix is wielding one of Eko's (blue) arrows.")]
-        public Color blueColor = new Color(0.35f, 0.75f, 1f, 1f);
+        public Color blueColor = NixAndEko.Art.Glowroot.Spirit[0];
 
         /// <summary>
         /// True whenever the bow is being aimed (stick deflected, or mouse aiming) — regardless of
@@ -103,6 +103,23 @@ namespace NixAndEko.Combat
         public bool FiresBlueNext => HasBlueArrow;
         /// <summary>The last <em>normal</em> arrow Nix fired that's now lying in the world to be reclaimed (null once picked up / gone).</summary>
         public Arrow LastFiredArrow { get; private set; }
+
+        /// <summary>Should she visibly draw? True while the stick aims, and for a moment after the mouse
+        /// moves; a resting cursor lets her drop back to her ready stance.</summary>
+        public bool AimPose { get; private set; }
+        /// <summary><see cref="Time.time"/> the stick was last held or the mouse last moved.</summary>
+        public float LastAimInputTime => input != null && input.AimStickActive ? Time.time : _mouseMovedAt;
+        /// <summary><see cref="Time.time"/> of the last shot, and where it went.</summary>
+        public float LastFireTime { get; private set; } = -99f;
+        public Vector2 LastFireDirection { get; private set; } = Vector2.right;
+
+        [Tooltip("Gap between Nix and the start of the aim line.")]
+        public float previewClearance = 1.5f;
+        [Range(0f, 1f), Tooltip("How visible the aim line stays while the mouse is resting.")]
+        public float restingAlpha = 0.35f;
+
+        const float MouseAimLinger = 0.8f;
+        float _mouseMovedAt = -99f;
 
         Camera _cam;
         bool _snapNow;                     // skip hysteresis for one frame (fresh stick flick)
@@ -143,6 +160,10 @@ namespace NixAndEko.Combat
 
             IsAiming = input.AimStickActive || input.MouseAiming;
             AimDirection = ResolveAim();
+
+            if (input.MouseAiming && Mouse.current != null && Mouse.current.delta.ReadValue().sqrMagnitude > 0.01f)
+                _mouseMovedAt = Time.time;
+            AimPose = HasAnyArrow && (input.AimStickActive || (input.MouseAiming && Time.time - _mouseMovedAt < MouseAimLinger));
 
             if (IsAiming && player != null && Mathf.Abs(AimDirection.x) > 0.1f)
                 player.SetFacing(AimDirection.x > 0 ? 1 : -1);
@@ -237,8 +258,12 @@ namespace NixAndEko.Combat
                     aimIndicator.position = Origin + (Vector3)AimDirection * indicatorDistance;
                     aimIndicator.right = AimDirection;
                     if (aimIndicatorRenderer != null)
-                        aimIndicatorRenderer.color = !HasAnyArrow ? noAmmoColor
+                    {
+                        Color c = !HasAnyArrow ? noAmmoColor
                                                    : FiresBlueNext ? blueColor : readyColor;
+                        if (!AimPose) c.a *= restingAlpha;
+                        aimIndicatorRenderer.color = c;
+                    }
                 }
             }
 
@@ -305,10 +330,12 @@ namespace NixAndEko.Combat
             HidePassThroughMarkers(markerCount);
 
             trajectory.positionCount = 2;
-            trajectory.SetPosition(0, origin);
+            // Start past the drawn bow so the line never crosses her body.
+            trajectory.SetPosition(0, origin + AimDirection * Mathf.Min(previewClearance, Vector2.Distance(origin, end)));
             trajectory.SetPosition(1, end);
 
             Color c = FiresBlueNext ? blueColor : readyColor;
+            if (!AimPose) c.a *= restingAlpha;
             trajectory.startColor = c;
             trajectory.endColor = new Color(c.r, c.g, c.b, 0f); // fade out toward the end
         }
@@ -380,6 +407,8 @@ namespace NixAndEko.Combat
             if (homing != null) arrow.HomeTo(homing);
 
             arrow.Launch(aimDir * arrowSpeed, 1f);
+            LastFireTime = Time.time;
+            LastFireDirection = aimDir;
             ApplyRecoil(aimDir, 1f);
             Sfx.Play(Sfx.Id.Bow, blue ? 1.15f : 1f);
 

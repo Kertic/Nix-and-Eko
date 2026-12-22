@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using System.Reflection;
+using NixAndEko.Art;
 using NixAndEko.Combat;
 using NixAndEko.Environment;
 using NixAndEko.Level;
@@ -140,16 +140,20 @@ namespace NixAndEko.EditorTools
 
             LevelBuilder.Build(level, root.transform, groundLayer);
 
-            // Faerie-forest backdrop — sky gradient + silhouette trees + drifting fireflies.
-            // Scenery's own Start() builds its child assets at runtime, so nothing gets baked in
-            // the scene: recolouring the palette and re-running Play is enough to iterate.
-            var sceneryGo = new GameObject("Scenery");
-            sceneryGo.transform.SetParent(root.transform, false);
-            sceneryGo.AddComponent<NixAndEko.Environment.Scenery>();
+            // Forest backdrop. It paints itself at runtime, so nothing gets baked into the scene.
+            GlowrootStage.EnsureBackdrop(root.transform, level.biome);
 
             Arrow arrow = PlayerFactory.BuildArrowTemplate(root.transform);
             PlayerController player = PlayerFactory.Build(config, inputAsset, groundLayer, arrow,
                                                           level.playerSpawn, root.transform, level.killY);
+
+            var healthGo = new GameObject("PlayerHUD");
+            healthGo.transform.SetParent(root.transform, false);
+            var bar = healthGo.AddComponent<PlayerHud>();
+            bar.player = player;
+            bar.health = player.GetComponent<Health>();
+            bar.summoner = player.GetComponent<EkoSummoner>();
+            bar.eko = bar.summoner != null ? bar.summoner.eko : null;
 
             var hudGo = new GameObject("DebugHUD");
             hudGo.transform.SetParent(root.transform, false);
@@ -175,6 +179,10 @@ namespace NixAndEko.EditorTools
             var labelsGo = new GameObject("PlayerStateLabels");
             labelsGo.transform.SetParent(root.transform, false);
             labelsGo.AddComponent<NixAndEko.Util.PlayerStateLabel>();
+
+            var indGo = new GameObject("OffscreenIndicators");
+            indGo.transform.SetParent(root.transform, false);
+            indGo.AddComponent<NixAndEko.Util.OffscreenTargetIndicator>();
 
             ConfigureCamera(level, player);
 
@@ -396,22 +404,8 @@ namespace NixAndEko.EditorTools
             var cam = Camera.main;
             if (cam == null) return;
 
-            cam.orthographic = true;
-            cam.orthographicSize = 10f;
-            cam.backgroundColor = Palette.Black;
+            GlowrootStage.ConfigureCamera(cam);
             cam.transform.position = new Vector3(level.playerSpawn.x, level.playerSpawn.y + 3f, -10f);
-
-            var type = System.Type.GetType("UnityEngine.U2D.PixelPerfectCamera, Unity.2D.PixelPerfect.Runtime")
-                       ?? System.Type.GetType("UnityEngine.U2D.PixelPerfectCamera, Unity.RenderPipelines.Universal.Runtime");
-            if (type != null && cam.GetComponent(type) == null)
-            {
-                var ppc = cam.gameObject.AddComponent(type);
-                TrySet(ppc, "assetsPPU", SpriteFactory.PPU);
-                TrySet(ppc, "refResolutionX", 384);
-                TrySet(ppc, "refResolutionY", 216);
-                TrySet(ppc, "upscaleRT", true);
-                TrySet(ppc, "pixelSnapping", true);
-            }
 
             // The level is far bigger than one screen now, so the camera follows the archer.
             var follow = cam.GetComponent<CameraFollow>();
@@ -419,15 +413,6 @@ namespace NixAndEko.EditorTools
             // Eko is a second PlayerController sharing the scene now, so this has to be explicit —
             // CameraFollow's own "find any PlayerController" fallback can no longer tell them apart.
             if (player != null) follow.target = player.transform;
-        }
-
-        static void TrySet(Object target, string field, object value)
-        {
-            var t = target.GetType();
-            var p = t.GetProperty(field, BindingFlags.Public | BindingFlags.Instance);
-            if (p != null && p.CanWrite) { p.SetValue(target, value); return; }
-            var f = t.GetField(field, BindingFlags.Public | BindingFlags.Instance);
-            if (f != null) f.SetValue(target, value);
         }
 
         static void EnsureDataFolder()

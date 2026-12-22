@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using NixAndEko.Art;
+using NixAndEko.Util;
 using UnityEngine;
 
 namespace NixAndEko.Combat
@@ -38,12 +40,8 @@ namespace NixAndEko.Combat
         public bool blue;
         [Tooltip("How close Nix must come to a landed arrow to reclaim it (world units).")]
         public float pickupRadius = 0.7f;
-        [Tooltip("Colour of Nix's persistent normal arrow. Bright, saturated blue — matches the " +
-                 "dash tether so the arrow reads as \"the one you can dash/morph to\".")]
-        public Color normalTint = new Color(0.4f, 0.85f, 1f, 1f);
-        [Tooltip("Colour of a spectral (spent-on-use) arrow — the shot Eko fires from the phantom, " +
-                 "and the bonus blue-slot shot Nix loses on use. Pale, translucent — a ghostly hint.")]
-        public Color spectralTint = new Color(0.82f, 0.92f, 1f, 0.70f);
+        [Tooltip("Tint on Nix's persistent arrow. Its colours are already in the sprite.")]
+        public Color normalTint = Color.white;
         [Tooltip("Degrees per second the homing arrow can turn toward its mark (aim assist).")]
         public float homingTurnRate = 720f;
         [Tooltip("Max seconds a homing arrow chases before giving up and despawning, so a shot " +
@@ -146,12 +144,24 @@ namespace NixAndEko.Combat
         {
             var sr = GetComponentInChildren<SpriteRenderer>();
             if (sr == null) return;
-            // Two blues, so the player can tell the arrow they can dash/morph to from a one-shot
-            // spectral echo. Spectral wins the check even if the arrow is also a Nix arrow — a
-            // hybrid would be an accident under the current design.
-            if (blue) sr.color = spectralTint;
+            // Blue arrows are visually a beam of light instead of a shaft — swap in the beam
+            // sprite the first time we're tinted (Sprite instances are cached in a static, so
+            // this stays cheap across many shots). White tint on top of the pre-baked colours in
+            // the beam sprite keeps them from washing out.
+            if (blue)
+            {
+                if (sr.sprite == null || _tintedAsBeam == false)
+                {
+                    sr.sprite = GetBeamSprite();
+                    _tintedAsBeam = true;
+                }
+                sr.color = Color.white;
+            }
             else if (isNixArrow) sr.color = normalTint;
         }
+
+        bool _tintedAsBeam;
+        static Sprite GetBeamSprite() => EffectArt.Streak();
 
         /// <summary>
         /// Aim assist: curve toward <paramref name="target"/> and phase through everything else,
@@ -241,6 +251,29 @@ namespace NixAndEko.Combat
             _catchHittable?.OnArrowHit(this);
             Destroy(gameObject);
             return true;
+        }
+
+        /// <summary>The way it is travelling.</summary>
+        public Vector2 Heading => _rb != null && _rb.linearVelocity.sqrMagnitude > 0.01f
+            ? _rb.linearVelocity.normalized : ekoAim;
+
+        /// <summary>Seconds until one of Eko's arrows reaches <paramref name="nixCol"/>, so she can put
+        /// a hand out for it. Infinity when nothing is on course.</summary>
+        public static float TimeToCatch(Collider2D nixCol, out Vector2 heading)
+        {
+            float best = float.PositiveInfinity;
+            heading = Vector2.zero;
+            foreach (Arrow a in Active)
+            {
+                if (a == null || nixCol == null || a._catchCol != nixCol || !a._catchArmed) continue;
+                Vector2 to = (Vector2)nixCol.bounds.center - a._rb.position, v = a._rb.linearVelocity;
+                float along = Vector2.Dot(to, v.normalized);
+                bool onCourse = a._homingTarget != null || (to - v.normalized * along).magnitude < 0.7f;
+                if (along <= 0f || !onCourse) continue;
+                float t = along / Mathf.Max(0.01f, v.magnitude);
+                if (t < best) { best = t; heading = v.normalized; }
+            }
+            return best;
         }
 
         void HomingSteer()
@@ -345,7 +378,20 @@ namespace NixAndEko.Combat
                 if (!shouldStick && !isNixArrow) { Destroy(gameObject); return; }
             }
 
+            // Beam-mode (blue) arrows never embed — they're spectral. Pop them right where they
+            // land so there's no confusing "blue shaft" left in the wall to try to dash to.
+            if (blue) { BeamPop(); return; }
+
             Stick(other.transform);
+        }
+
+        /// <summary>Visual + audio for a beam-mode arrow ending its flight. A short blue burst
+        /// in place of the "thunk-and-stick" a normal arrow does.</summary>
+        void BeamPop()
+        {
+            Particle.Burst(transform.position, Glowroot.Spirit[0], 8, 5f, 0.25f, 0.5f);
+            Sfx.Play(Sfx.Id.EkoZip, 1.3f, 0.6f);
+            Destroy(gameObject);
         }
 
         void Stick(Transform surface)
@@ -358,19 +404,44 @@ namespace NixAndEko.Combat
             // Stuck arrows are purely cosmetic — never standable, never blocking.
             _col.enabled = false;
 
+            // Thunk — audio cue so the player can hear their arrow land off-screen, matching
+            // the off-screen indicator that draws the arrow's edge marker.
+            Sfx.Play(Sfx.Id.ArrowStick, blue ? 1.35f : 1f);
+
             if (isNixArrow)
             {
-                // Nix's own (non-blue) arrow waits where it fell as a walk-over pickup, unparented so
-                // a struck target that later dies (an enemy) can't take the pickup with it.
-                if (!blue) { _isPickup = true; return; }
+                // Nix's own (non-blue) arrow waits where it fell as a walk-over pickup. NOT
+                // parented — a struck target that later dies (an enemy) shouldn't take the
+                // pickup with it. Instead a follower tracks the surface's per-frame delta, so
+                // the arrow rides an opening gate / moving platform / patrolling enemy while
+                // it's alive but stays put in world if the surface is destroyed.
+                if (!blue)
+                {
+                    _isPickup = true;
+                    if (surface != null && SurfaceCanMove(surface))
+                        gameObject.AddComponent<StuckArrowFollower>().Follow(surface);
+                    return;
+                }
                 // A blue arrow is Eko's, spent on use — it just fades, never reclaimed.
                 if (stuckLifetime > 0f) Destroy(gameObject, stuckLifetime);
                 return;
             }
 
-            // Other arrows ride moving platforms, then fade.
+            // Other arrows ride moving platforms via parenting — they're time-limited (fade after
+            // stuckLifetime) so being destroyed alongside the surface is a non-issue.
             transform.SetParent(surface, worldPositionStays: true);
             if (stuckLifetime > 0f) Destroy(gameObject, stuckLifetime);
+        }
+
+        /// <summary>True if the surface can shift under our feet after we stick — a moving
+        /// platform, a switch-driven gate, an enemy. Static ground doesn't need the follower's
+        /// per-frame delta cost, so skip it there.</summary>
+        static bool SurfaceCanMove(Transform surface)
+        {
+            if (surface.GetComponentInParent<NixAndEko.Environment.MovingPlatform>() != null) return true;
+            if (surface.GetComponentInParent<NixAndEko.Environment.Gate>() != null) return true;
+            if (surface.GetComponentInParent<EnemyHealth>() != null) return true;
+            return false;
         }
     }
 }
