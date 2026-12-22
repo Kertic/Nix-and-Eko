@@ -14,6 +14,9 @@ namespace NixAndEko.Level
     /// their own effectors, breakable walls take hits on their own colliders. The group is a
     /// visual-only overlay.
     ///
+    /// Ground and one-way blocks are the exception: they already paint themselves from their
+    /// neighbours, so a group of those only organises them and draws nothing of its own.
+    ///
     /// Mixed types (Ground + OneWay in one group, for example) are allowed but only the
     /// dominant type's tile is rendered — mixing is usually a mistake, and a warning is logged
     /// via <see cref="LogMixedTypeWarning"/>. Group same-typed blocks; add a second
@@ -80,6 +83,18 @@ namespace NixAndEko.Level
             _cachedType = dom;
             _cachedChildCount = children.Length;
 
+            if (dom == BlockType.Ground || dom == BlockType.OneWay)
+            {
+                _sr.enabled = false;
+                foreach (var c in children)
+                {
+                    if (!c.suppressVisual) continue;
+                    c.suppressVisual = false;
+                    c.RebuildVisual();
+                }
+                return;
+            }
+
             // Tell children to hide their own sprite; the group draws the tiled surface for them.
             foreach (var c in children)
             {
@@ -90,8 +105,17 @@ namespace NixAndEko.Level
             // Group sprite covers the union rect at that type's shape.
             _sr.enabled = true;
             _sr.sortingOrder = sortingOrder;
-            transform.position = new Vector3(u.center.x, u.center.y, transform.position.z);
+            // Centre the group on its blocks without dragging them along.
+            var middle = new Vector3(u.center.x, u.center.y, transform.position.z);
+            if (transform.position != middle)
+            {
+                var kept = new Vector3[transform.childCount];
+                for (int i = 0; i < kept.Length; i++) kept[i] = transform.GetChild(i).position;
+                transform.position = middle;
+                for (int i = 0; i < kept.Length; i++) transform.GetChild(i).position = kept[i];
+            }
             _ps.shape = ShapeFor(dom);
+            _ps.biome = LevelLoader.SceneBiome;
             _ps.seed = Mathf.Abs(Mathf.RoundToInt(u.xMin * 7.13f + u.yMin * 3.71f)) % 997;
             _ps.tiledSize = u.size;
             _ps.Rebuild();

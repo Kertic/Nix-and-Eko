@@ -121,6 +121,7 @@ namespace NixAndEko.Level
                 _sr.enabled = !suppressVisual;
                 _sr.sortingOrder = SortingOrderFor(type);
                 _ps.shape = ShapeFor(type);
+                _ps.biome = LevelLoader.SceneBiome;
                 _ps.seed = SeedFromPosition();
                 _ps.tiledSize = size;
                 _ps.Rebuild();
@@ -178,6 +179,7 @@ namespace NixAndEko.Level
 
             var ps = GetOrAdd<ProceduralSprite>(_grassCap.gameObject);
             ps.shape = ProceduralSprite.Shape.GrassCap;
+            ps.biome = LevelLoader.SceneBiome;
             ps.seed = SeedFromPosition();
             ps.tiledSize = new Vector2(size.x, 0.5f);
             ps.Rebuild();

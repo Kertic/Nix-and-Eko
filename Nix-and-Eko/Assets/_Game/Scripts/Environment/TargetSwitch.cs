@@ -54,7 +54,7 @@ namespace NixAndEko.Environment
         void Refresh()
         {
             if (targetRenderer == null) return;
-            targetRenderer.sprite = IronwoodTiles.Switch(IsOn);
+            targetRenderer.sprite = ForestTiles.Switch(IsOn);
             targetRenderer.color = Color.white;
         }
     }
