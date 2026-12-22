@@ -69,7 +69,7 @@ namespace NixAndEko.Combat
                     if (_t >= slam)
                     {
                         p.y = _groundY;
-                        Particle.Burst(new Vector3(p.x, _groundY - 0.4f, 0f), new Color(0.7f, 0.6f, 0.4f), 12, 7f);
+                        Particle.Burst(new Vector3(p.x, _groundY - 0.4f, 0f), NixAndEko.Art.Glowroot.Soil[3], 12, 7f);
                         Go(Phase.Rest, EnemySprites.SlammerIdle);
                     }
                     break;

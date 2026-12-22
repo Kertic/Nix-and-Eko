@@ -31,7 +31,7 @@ namespace NixAndEko.Combat
                  "on hit only once the multiplier has been applied. 2 = double damage.")]
         public float chillDamageMultiplier = 2f;
         [Tooltip("Colour the sprite is tinted while chilled.")]
-        public Color chillTint = new Color(0.55f, 0.8f, 1f, 1f);
+        public Color chillTint = NixAndEko.Art.Glowroot.Spirit[1];
 
         [Header("Contact")]
         [Tooltip("Damage dealt to the player on contact (0 = harmless to touch).")]
@@ -41,7 +41,7 @@ namespace NixAndEko.Combat
         public SpriteRenderer sprite;
         public HitFlash flash;
         public EnemyHealthBar bar;
-        public Color deathBurst = new Color(0.85f, 0.3f, 0.3f);
+        public Color deathBurst = NixAndEko.Art.Glowroot.Bloom[3];
 
         public int Current { get; private set; }
         public bool Dead => Current <= 0;
@@ -111,7 +111,7 @@ namespace NixAndEko.Combat
         void Die()
         {
             Particle.Burst(transform.position, deathBurst, 18, 8f);
-            Particle.Burst(transform.position, Color.white, 10, 5f);
+            Particle.Burst(transform.position, NixAndEko.Art.Glowroot.Soil[2], 10, 5f);
             Destroy(gameObject);
         }
 

@@ -287,7 +287,7 @@ namespace NixAndEko.Level
         {
             BlockType.Ground         => ProceduralSprite.Shape.Earth,
             BlockType.OneWay         => ProceduralSprite.Shape.Plank,
-            BlockType.MovingPlatform => ProceduralSprite.Shape.Plank,
+            BlockType.MovingPlatform => ProceduralSprite.Shape.Lift,
             BlockType.Hazard         => ProceduralSprite.Shape.Thorn,
             BlockType.Checkpoint     => ProceduralSprite.Shape.Shrine,
             BlockType.Gate           => ProceduralSprite.Shape.Runestone,

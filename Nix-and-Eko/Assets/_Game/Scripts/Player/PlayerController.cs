@@ -151,6 +151,9 @@ namespace NixAndEko.Player
         }
         /// <summary>Which combo swing (0-2) the melee state is currently showing — read by the animator.</summary>
         public int MeleePose;
+        /// <summary>How far through the current swing she is: 0 at its start, 1 when it ends, higher
+        /// while she holds for a chain.</summary>
+        public float MeleeProgress;
 
         /// <summary>Coarse animation state, derived from the current locomotion state.</summary>
         public enum AnimState { Idle, Run, Jump, Fall, Glide, WallSlide, Crouch, Hurt, Melee, Roll }

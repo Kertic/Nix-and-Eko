@@ -54,9 +54,9 @@ namespace NixAndEko.Combat
         [Tooltip("Bonus invulnerability granted for the dash + a short landing grace.")]
         public float dashInvuln = 0.35f;
         [Tooltip("Bright-blue tether tint that Eko throws from the arrow spot to Nix.")]
-        public Color tetherColor = new Color(0.4f, 0.85f, 1f, 1f);
+        public Color tetherColor = NixAndEko.Art.Glowroot.Spirit[0];
         [Tooltip("Line width of the tether, in world units.")]
-        public float tetherWidth = 0.15f;
+        public float tetherWidth = 0.125f;
         [Tooltip("Seconds the tether takes to whip out from Eko to Nix before she starts " +
                  "travelling along it. Unscaled time.")]
         public float tetherThrowDuration = 0.09f;
@@ -69,8 +69,6 @@ namespace NixAndEko.Combat
         [Tooltip("Seconds the arrow-to-phantom morph animation takes (unscaled). Doubles as " +
                  "the camera pan duration to Eko, so making this longer feels less snappy.")]
         public float morphDuration = 0.28f;
-        [Tooltip("Phantom's starting scale on morph — grows to 1 over morphDuration.")]
-        public float morphStartScale = 0.15f;
 
         [Header("Fetch (R2 with no arrow)")]
         public float fetchLegDuration = 0.35f;
@@ -336,7 +334,7 @@ namespace NixAndEko.Combat
             ekoPlayer.SetFrozen(true);
             SnapPhantomBody(pos, facing);
             eko.AimDirection = flight.sqrMagnitude > 0.0001f ? (Vector2)flight.normalized : Vector2.right;
-            eko.transform.localScale = Vector3.one * morphStartScale;
+            eko.GatherT = 0f;
 
             // Freeze the world immediately on press — otherwise Nix keeps sliding under held
             // input during the pan+morph and lands somewhere unintended. The morph tween and
@@ -368,8 +366,9 @@ namespace NixAndEko.Combat
             _morphTimer += Time.unscaledDeltaTime;
             float u = Mathf.Clamp01(_morphTimer / Mathf.Max(0.01f, morphDuration));
             float eased = Mathf.SmoothStep(0f, 1f, u);
-            eko.transform.localScale = Vector3.one * Mathf.Lerp(morphStartScale, 1f, eased);
-            if (_morphArrow != null) _morphArrow.transform.localScale = Vector3.one * (1f - eased);
+            // The copy is redrawn pixel by pixel as it gathers, never scaled; the arrow gives way to it.
+            eko.GatherT = eased;
+            if (_morphArrow != null && u > 0.3f) _morphArrow.GetComponent<SpriteRenderer>().enabled = false;
 
             if (u >= 1f) FinishMorph();
         }
@@ -382,7 +381,7 @@ namespace NixAndEko.Combat
                 Destroy(_morphArrow.gameObject);
                 _morphArrow = null;
             }
-            eko.transform.localScale = Vector3.one;
+            eko.GatherT = 1f;
             // Time was frozen at press, and the aim UI has been up since then — this just
             // hands off state ownership to TickAim.
             _ui = UiState.Aiming;
@@ -426,6 +425,7 @@ namespace NixAndEko.Combat
         // ================================================================== Fire / cancel
         void FirePhantomAndWait()
         {
+            eko.GatherT = 1f;
             // If the release lands mid-morph, wipe the shrinking arrow now.
             if (_morphArrow != null)
             {

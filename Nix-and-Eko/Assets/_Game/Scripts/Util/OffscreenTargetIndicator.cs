@@ -31,10 +31,10 @@ namespace NixAndEko.Util
                  "away doesn't need to be tracked forever.")]
         public float arrowFadeDistance = 60f;
 
-        public Color nixColor = new Color(1f, 0.85f, 0.35f, 1f);
-        public Color arrowColor = new Color(0.85f, 0.7f, 0.35f, 1f);
-        public Color beamColor = new Color(0.4f, 0.85f, 1f, 1f);
-        public Color outlineColor = new Color(0f, 0f, 0f, 0.85f);
+        public Color nixColor = NixAndEko.Art.Glowroot.Sand[4];
+        public Color arrowColor = NixAndEko.Art.Glowroot.Sand[3];
+        public Color beamColor = NixAndEko.Art.Glowroot.Spirit[0];
+        public Color outlineColor = NixAndEko.Art.Glowroot.Void[1];
 
         Camera _cam;
         static Texture2D _pixel;

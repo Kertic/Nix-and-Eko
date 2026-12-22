@@ -1,102 +1,124 @@
 using System.Collections.Generic;
+using NixAndEko.Art;
 using UnityEngine;
 
 namespace NixAndEko.Util
 {
     /// <summary>
-    /// Placeholder sprite sets for the two primitive enemies, drawn in code as ASCII pixel art the
-    /// same way <see cref="ArcherSprites"/> is. A stubby patroller and a round slammer, each with a
-    /// tiny walk/telegraph wobble.
+    /// The two forest creatures, drawn as ASCII pixel art in kit colours: dark bark bodies with one
+    /// bloom-pink glow at the weak point. A humped beetle that patrols, and a knotted seed that slams.
     /// </summary>
     public static class EnemySprites
     {
         static readonly Dictionary<char, Color> Pal = new Dictionary<char, Color>
         {
-            ['B'] = Hex("#7A3B9A"),   // body
-            ['b'] = Hex("#4C2463"),   // body shadow
-            ['E'] = Hex("#FFEC27"),   // eye
-            ['e'] = Hex("#1D2B53"),   // pupil
-            ['F'] = Hex("#D66A2E"),   // feet / spikes
-            ['S'] = Hex("#C23B3B"),   // slammer body
-            ['s'] = Hex("#7A1E1E"),   // slammer shadow
-            ['W'] = Hex("#F4F4F4"),   // tooth / highlight
+            ['k'] = Glowroot.Void[1], ['d'] = Glowroot.Soil[0], ['b'] = Glowroot.Soil[1], ['m'] = Glowroot.Soil[2],
+            ['h'] = Glowroot.Soil[3], ['l'] = Glowroot.Soil[4],
+            ['g'] = Glowroot.Bloom[2], ['G'] = Glowroot.Bloom[3], ['W'] = Glowroot.Bloom[4],
         };
 
-        static Color Hex(string h) { ColorUtility.TryParseHtmlString(h, out var c); return c; }
-
-        // ---- Walker: squat, two-legged shuffle ----
-        static readonly string[] Walk0 =
+        // ---- Walker: a shelled beetle with a glowing face, facing right ----
+        static readonly string[] Shell =
         {
-            "..BBBBBB..",
-            ".BBBBBBBB.",
-            ".BEeBBEeB.",
-            ".BBBBBBBB.",
-            ".BbBBBBbB.",
-            ".BBBBBBBB.",
-            ".bBBBBBBb.",
-            "..bBBBBb..",
-            "..F....F..",
-            ".FF....FF.",
+            "................",
+            ".....hhhh.......",
+            "...hhmmmmhh.....",
+            "..hmmmbmmmmh....",
+            ".hmmbmmmbmmmh...",
+            ".mmbbmmbbmmbm...",
+            ".mbbmbbbmbbbmkk.",
+            "dmbbbdbbbdbbkGGk",
+            "dbbdbbbdbbbdkWGk",
+            "dbdddbdddbddkGgk",
+            ".dddddddddddkkk.",
         };
-
-        static readonly string[] Walk1 =
+        static readonly string[] Legs0 =
         {
-            "..BBBBBB..",
-            ".BBBBBBBB.",
-            ".BEeBBEeB.",
-            ".BBBBBBBB.",
-            ".BbBBBBbB.",
-            ".BBBBBBBB.",
-            ".bBBBBBBb.",
-            "..bBBBBb..",
-            "...F..F...",
-            "..FF..FF..",
+            "..kd..kd..kd.k..",
+            ".kd...kd...kd...",
+            ".k....k.....k...",
+        };
+        static readonly string[] Legs1 =
+        {
+            "...kd.kd.kd..k..",
+            "...kd..kd.kd....",
+            "....k...k.k.....",
         };
 
-        // ---- Slammer: round body, telegraph (squished) and slam (stretched) ----
+        // ---- Slammer: a knotted seed ----
         static readonly string[] Idle =
         {
-            "...SSSS...",
-            "..SSSSSS..",
-            ".SSEeSSeES",
-            ".SSSSSSSSS",
-            ".SSSSSSSSS",
-            ".sSSWWSSs.",
-            "..sSSSSs..",
-            "...ssss...",
+            "................",
+            ".......ll.......",
+            "......hlh.......",
+            "....hhmmmhh.....",
+            "...hmmmbmmmh....",
+            "..hmbmmbmmbmh...",
+            "..mmbkkkkkbmm...",
+            ".hmbkgGGGgkbmh..",
+            ".mmbkGWWGGkbmm..",
+            ".mbbkgGGGgkbbm..",
+            ".dbbbkkkkkbbbd..",
+            "..dbbdbbbdbbd...",
+            "...ddbbdbbdd....",
+            ".....ddddd......",
         };
-
         static readonly string[] Wind =
         {
-            "..........",
-            "..........",
-            "..SSSSSS..",
-            ".SSEeeeSS.",
-            ".SSSSSSSS.",
-            ".sSSSSSSs.",
-            ".sSSSSSSs.",
-            "..ssssss..",
+            "................",
+            "................",
+            "................",
+            "................",
+            ".......lll......",
+            "....hhhmmhhh....",
+            "..hhmmmbmmmmhh..",
+            ".hmmbkkkkkkbmmh.",
+            ".mmbkGWWWWGkbmm.",
+            "hmbbkgGGGGgkbbmh",
+            "mbbbbkkkkkkbbbbm",
+            "dbbdbbbdbbbdbbbd",
+            ".ddbbdbbbbdbbdd.",
+            "...dddddddddd...",
         };
-
         static readonly string[] Slam =
         {
-            "...SSSS...",
-            "..SSSSSS..",
-            ".SSSSSSSS.",
-            "SSSEeSSeES",
-            "SSSSSSSSSS",
-            "SssSSSSssS",
-            "F.F.FF.F.F",
-            "F.F.FF.F.F",
+            ".......l........",
+            "......hlh.......",
+            ".....hmmmh......",
+            "....hmmbmmh.....",
+            "....mmbbbmm.....",
+            "...hmbkkkbmh....",
+            "...mbkGWGkbm....",
+            "...mbkGWGkbm....",
+            "...mbkgGgkbm....",
+            "...dbbkkkbbd....",
+            "..ddbbdbdbbdd...",
+            "..dhddbbbddhd...",
+            "..h..dhdhd..h...",
+            ".....h...h......",
         };
 
-        static Sprite F(string[] rows) => PixelArt.FromRows(rows, Pal);
+        static string[] Join(string[] a, string[] b) { var r = new List<string>(a); r.AddRange(b); return r.ToArray(); }
 
-        static Sprite[] _walk, _slIdle, _slWind, _slSlam;
+        // Feet sit on the bottom of the collider, so the pivot is measured up from there.
+        static Sprite F(string[] rows, float feetBelowCentre) =>
+            PixelArt.FromRows(rows, Pal, SpriteFactory.PPU, new Vector2(.5f, feetBelowCentre / rows.Length));
 
-        public static Sprite[] WalkerFrames => _walk ??= new[] { F(Walk0), F(Walk1) };
-        public static Sprite SlammerIdle => (_slIdle ??= new[] { F(Idle) })[0];
-        public static Sprite SlammerWind => (_slWind ??= new[] { F(Wind) })[0];
-        public static Sprite SlammerSlam => (_slSlam ??= new[] { F(Slam) })[0];
+        static Sprite[] _walk;
+        static Sprite _idle, _wind, _slam;
+
+        static bool Lost(Sprite s) => s == null;
+
+        public static Sprite[] WalkerFrames
+        {
+            get
+            {
+                if (_walk == null || Lost(_walk[0])) _walk = new[] { F(Join(Shell, Legs0), 8), F(Join(Shell, Legs1), 8) };
+                return _walk;
+            }
+        }
+        public static Sprite SlammerIdle => Lost(_idle) ? _idle = F(Idle, 7) : _idle;
+        public static Sprite SlammerWind => Lost(_wind) ? _wind = F(Wind, 7) : _wind;
+        public static Sprite SlammerSlam => Lost(_slam) ? _slam = F(Slam, 7) : _slam;
     }
 }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using NixAndEko.Art;
 using NixAndEko.Util;
 using UnityEngine;
 
@@ -39,12 +40,8 @@ namespace NixAndEko.Combat
         public bool blue;
         [Tooltip("How close Nix must come to a landed arrow to reclaim it (world units).")]
         public float pickupRadius = 0.7f;
-        [Tooltip("Colour of Nix's persistent normal arrow. Bright, saturated blue — matches the " +
-                 "dash tether so the arrow reads as \"the one you can dash/morph to\".")]
-        public Color normalTint = new Color(0.4f, 0.85f, 1f, 1f);
-        [Tooltip("Colour of a spectral (spent-on-use) arrow — the shot Eko fires from the phantom, " +
-                 "and the bonus blue-slot shot Nix loses on use. Pale, translucent — a ghostly hint.")]
-        public Color spectralTint = new Color(0.82f, 0.92f, 1f, 0.70f);
+        [Tooltip("Tint on Nix's persistent arrow. Its colours are already in the sprite.")]
+        public Color normalTint = Color.white;
         [Tooltip("Degrees per second the homing arrow can turn toward its mark (aim assist).")]
         public float homingTurnRate = 720f;
         [Tooltip("Max seconds a homing arrow chases before giving up and despawning, so a shot " +
@@ -163,11 +160,8 @@ namespace NixAndEko.Combat
             else if (isNixArrow) sr.color = normalTint;
         }
 
-        static Sprite _beamSprite;
         bool _tintedAsBeam;
-        static Sprite GetBeamSprite() => _beamSprite ??= SpriteFactory.Beam(
-            new Color(0.35f, 0.75f, 1f, 1f),           // glow
-            new Color(0.95f, 0.98f, 1f, 1f));          // core
+        static Sprite GetBeamSprite() => EffectArt.Streak();
 
         /// <summary>
         /// Aim assist: curve toward <paramref name="target"/> and phase through everything else,
@@ -372,7 +366,7 @@ namespace NixAndEko.Combat
         /// in place of the "thunk-and-stick" a normal arrow does.</summary>
         void BeamPop()
         {
-            Particle.Burst(transform.position, new Color(0.4f, 0.85f, 1f, 1f), 8, 5f, 0.25f, 0.5f);
+            Particle.Burst(transform.position, Glowroot.Spirit[0], 8, 5f, 0.25f, 0.5f);
             Sfx.Play(Sfx.Id.EkoZip, 1.3f, 0.6f);
             Destroy(gameObject);
         }

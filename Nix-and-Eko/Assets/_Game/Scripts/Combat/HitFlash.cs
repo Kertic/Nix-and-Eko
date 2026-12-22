@@ -49,7 +49,7 @@ namespace NixAndEko.Combat
             if (!_flashing) return;
             _age += Time.deltaTime;
             float t = Mathf.Clamp01(_age / Mathf.Max(0.01f, duration));
-            var c = Color.white;
+            Color c = NixAndEko.Art.Glowroot.Sand[4];
             c.a = 1f - t;
             _overlay.color = c;
             if (t >= 1f) { _overlay.enabled = false; _flashing = false; }

@@ -18,8 +18,8 @@ namespace NixAndEko.Util
         public float verticalOffset = 0.2f;
         [Tooltip("On-screen font size (matches PlayerStateLabel by default).")]
         public int fontSize = 13;
-        public Color textColor   = new Color(1f, 0.94f, 0.72f, 1f);
-        public Color shadowColor = new Color(0f, 0f, 0f, 0.85f);
+        public Color textColor   = NixAndEko.Art.Glowroot.Sand[4];
+        public Color shadowColor = NixAndEko.Art.Glowroot.Void[1];
         [Tooltip("Beyond this world-space distance from the camera the sign fades out, so a " +
                  "sign in a distant room doesn't shout over the one Nix is standing next to.")]
         public float visibilityRange = 22f;

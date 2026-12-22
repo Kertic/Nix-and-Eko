@@ -1,3 +1,4 @@
+using NixAndEko.Art;
 using NixAndEko.Combat;
 using NixAndEko.Environment;
 using NixAndEko.Player;
@@ -36,24 +37,16 @@ namespace NixAndEko.Level
             spriteGo.transform.SetParent(go.transform, false);
             var sr = spriteGo.AddComponent<SpriteRenderer>();
             sr.sortingOrder = 10;
-            sr.sprite = ArcherSprites.IdleFrames[0];
+            sr.sprite = NixSprites.Get(NixClip.Idle, 0);
 
-            // A visible arrow held ready in her draw hand — only enabled while Bow.HasAnyArrow.
-            // Sits in FRONT of Nix so it reads on top of the tunic. Tinted blue while she's
-            // wielding one of Eko's blue arrows.
-            var arrowHeldGo = new GameObject("HeldArrow");
-            arrowHeldGo.transform.SetParent(spriteGo.transform, false);
-            // Small, offset toward her draw hand and tilted so it reads as an arrow ready to
-            // nock — not a projectile.
-            arrowHeldGo.transform.localPosition = new Vector3(0.16f, 0.06f, 0f);
-            arrowHeldGo.transform.localRotation = Quaternion.Euler(0f, 0f, 65f);
-            arrowHeldGo.transform.localScale    = Vector3.one * 0.6f;
-            var arrowHeldSr = arrowHeldGo.AddComponent<SpriteRenderer>();
-            arrowHeldSr.sortingOrder = 12;                                 // in front of Nix
-            arrowHeldSr.sprite = SpriteFactory.Arrow(new Color(0.55f, 0.4f, 0.28f),  // shaft
-                                                    new Color(0.93f, 0.95f, 1f),    // head + fletch
-                                                    14, 5);
-            arrowHeldSr.enabled = false;   // PlayerVisuals turns it on when an arrow is in hand
+            // The pool of light she carries: haze behind her and the ground, so her dark shape reads.
+            var glowGo = new GameObject("Glow");
+            glowGo.transform.SetParent(go.transform, false);
+            glowGo.transform.localPosition = new Vector3(0.25f, 0.5f, 0f);
+            var glowSr = glowGo.AddComponent<SpriteRenderer>();
+            glowSr.sortingOrder = -40;
+            glowSr.sprite = EffectArt.Glow(50);
+            glowSr.color = Color.clear;
 
             var controller = go.AddComponent<PlayerController>();
             controller.config = config;
@@ -74,6 +67,7 @@ namespace NixAndEko.Level
             health.killY = killY;
 
             Bow bow = BuildBow(go, controller, reader, arrowTemplate);
+            animator.bow = bow;
             BuildGlideFuelBar(go, controller);
 
             // Wind streaks trailing behind her while gliding.
@@ -114,25 +108,20 @@ namespace NixAndEko.Level
             var ekoTarget = go.AddComponent<EkoArrowTarget>();
             ekoTarget.bow = bow;
             ekoTarget.player = controller;
+            ekoTarget.animator = animator;
 
-            // A tiny blue orb — the SAME ball form Eko takes while zipping around on retrievals
-            // (see EkoOrb.NewOrb): an 8x8 blue solid rect at 0.5 world scale — so a bystander
-            // reading the phantom-at-rest and the phantom-in-transit sees one consistent shape.
+            // Eko at rest: a small pool of light, the same form they take in transit (see EkoOrb).
             // Parented under the player root (NOT spriteRoot) so its orbit isn't mirrored by the
-            // facing flip. PlayerVisuals drives its position and toggles it off while Eko is
-            // deployed or busy fetching.
+            // facing flip. PlayerVisuals drives it and hides it while Eko is out.
             var ekoBallGo = new GameObject("EkoBall");
             ekoBallGo.transform.SetParent(go.transform, false);
-            ekoBallGo.transform.localScale = Vector3.one * 0.5f;
             var ekoBallSr = ekoBallGo.AddComponent<SpriteRenderer>();
             ekoBallSr.sortingOrder = 25;                                    // matches EkoOrb
-            var ekoBlue = new Color(0.4f, 0.72f, 1f, 0.95f);                // matches EkoOrb.Blue
-            ekoBallSr.sprite = SpriteFactory.SolidCircle(ekoBlue, 8, ekoBlue);
-            ekoBallSr.color = ekoBlue;
+            ekoBallSr.sprite = EkoArt.At(0f);
             ekoBallSr.enabled = false;                                      // PlayerVisuals wakes it
 
             // Non-locomotion visual accents: the little Eko orb hovering around her head while
-            // the phantom is with her, and the physical arrow she carries while HasAnyArrow.
+            // the phantom is with her, and the light she carries.
             var visuals = go.AddComponent<PlayerVisuals>();
             visuals.player = controller;
             visuals.bow = bow;
@@ -141,8 +130,8 @@ namespace NixAndEko.Level
             visuals.mainSprite = sr;
             visuals.ekoBall = ekoBallGo.transform;
             visuals.ekoBallRenderer = ekoBallSr;
-            visuals.ekoBallColor = ekoBlue;
-            visuals.heldArrowRenderer = arrowHeldSr;
+            visuals.glow = glowSr;
+            visuals.animator = animator;
 
             go.SetActive(true);   // everything is wired; let the components wake
             return controller;
@@ -172,7 +161,7 @@ namespace NixAndEko.Level
             var indPs = indicatorGo.AddComponent<ProceduralSprite>();
             indPs.shape = ProceduralSprite.Shape.Arrow;
             indPs.primary = Palette.White;
-            indPs.secondary = Palette.LightGrey;
+            indPs.secondary = Palette.White;
             indPs.pixelsX = 12; indPs.pixelsY = 5;
             indPs.Rebuild();
             indicatorGo.SetActive(false);
@@ -273,7 +262,7 @@ namespace NixAndEko.Level
             // In front of Nix (10) so the translucent echo is always visible, even planted right
             // on top of her the instant control swaps over.
             sr.sortingOrder = 11;
-            sr.sprite = ArcherSprites.IdleFrames[0];
+            sr.sprite = NixSprites.Get(NixClip.Idle, 0, NixLook.Phantom);
 
             var controller = go.AddComponent<PlayerController>();
             controller.config = config;
@@ -300,6 +289,7 @@ namespace NixAndEko.Level
             eko.sprite = sr;
             eko.arrowPrefab = arrowTemplate;
             eko.ekoPlayer = controller;
+            animator.eko = eko;
 
             // Aim reticle — same shape as Nix's Bow indicator, tinted blue by Eko itself each frame.
             var indicatorGo = new GameObject("EkoAimIndicator");
@@ -309,7 +299,7 @@ namespace NixAndEko.Level
             var indPs = indicatorGo.AddComponent<ProceduralSprite>();
             indPs.shape = ProceduralSprite.Shape.Arrow;
             indPs.primary = Palette.White;
-            indPs.secondary = Palette.LightGrey;
+            indPs.secondary = Palette.White;
             indPs.pixelsX = 12; indPs.pixelsY = 5;
             indPs.Rebuild();
             indicatorGo.SetActive(false);
@@ -354,11 +344,7 @@ namespace NixAndEko.Level
 
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sortingOrder = 9;
-            var ps = go.AddComponent<ProceduralSprite>();
-            ps.shape = ProceduralSprite.Shape.Arrow;
-            ps.primary = new Color(0.5f, 0.53f, 0.6f);      // sleek steel shaft
-            ps.secondary = new Color(0.93f, 0.95f, 1f);     // bright head + fletch
-            ps.pixelsX = 20; ps.pixelsY = 7;
+            sr.sprite = EffectArt.Arrow();
 
             go.AddComponent<Rigidbody2D>();
             go.AddComponent<BoxCollider2D>().size = new Vector2(1.1f, 0.22f);

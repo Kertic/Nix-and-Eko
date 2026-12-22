@@ -1,3 +1,4 @@
+using NixAndEko.Art;
 using NixAndEko.Util;
 using UnityEngine;
 
@@ -13,11 +14,14 @@ namespace NixAndEko.Combat
     {
         public Bow bow;
         public NixAndEko.Player.PlayerController player;
+        public NixAndEko.Player.PlayerAnimator animator;
 
         [Header("Hit effect")]
         public Color burstColor = Palette.Blue;
         public int burstCount = 14;
         public float burstSpeed = 7f;
+        [Tooltip("Seconds everything stops on contact.")]
+        public float hitstop = 0.08f;
 
         void Awake()
         {
@@ -44,9 +48,22 @@ namespace NixAndEko.Combat
                 // the catch is supposed to be about.
                 player.RefillGlide();
             }
-            Particle.Burst(transform.position, burstColor, burstCount, burstSpeed);
+            if (animator != null) animator.PlayCatch();
+            // Star, then widening rings, at the hand that caught it. A win, so no flash and no flinch.
+            int facing = player != null ? player.Facing : 1;
+            Vector3 hand = transform.position + new Vector3(facing * 0.55f, 0.3f, 0f);
+            SpriteBurst.Play(hand, facing, 23, EffectArt.Catch, new[] { .08f, .16f, .24f, .32f, .4f }, unscaled: true);
+            Hitstop.Freeze(hitstop);
+            StartCoroutine(BurstAfterStop(hand));
             Sfx.Play(Sfx.Id.EkoCatch);
             return false;
+        }
+
+        /// <summary>Sparks fly once time resumes, so nothing covers the frozen contact pose.</summary>
+        System.Collections.IEnumerator BurstAfterStop(Vector3 at)
+        {
+            yield return new WaitForSecondsRealtime(hitstop);
+            Particle.Burst(at, burstColor, burstCount, burstSpeed);
         }
     }
 }

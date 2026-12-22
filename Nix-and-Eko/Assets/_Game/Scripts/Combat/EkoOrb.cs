@@ -1,4 +1,5 @@
 using System;
+using NixAndEko.Art;
 using NixAndEko.Util;
 using UnityEngine;
 
@@ -12,7 +13,7 @@ namespace NixAndEko.Combat
     /// </summary>
     public class EkoOrb : MonoBehaviour
     {
-        static readonly Color Blue = new Color(0.4f, 0.72f, 1f, 0.95f);
+        static readonly Color Blue = Glowroot.Spirit[0];
 
         SpriteRenderer _sr;
         Vector3 _from, _to;
@@ -46,12 +47,10 @@ namespace NixAndEko.Combat
             Transform parent = Particle.FxContainer();
             if (parent != null) go.transform.SetParent(parent, worldPositionStays: false);
             go.transform.position = from;
-            go.transform.localScale = Vector3.one * 0.5f;
 
             var sr = go.AddComponent<SpriteRenderer>();
             sr.sortingOrder = 25;
-            sr.sprite = SpriteFactory.SolidCircle(Blue, 8, Blue);
-            sr.color = Blue;
+            sr.sprite = EkoArt.At(Time.unscaledTime);
             Particle.Burst(from, Blue, 8, 5f, 0.3f, 0.5f);
             Sfx.Play(Sfx.Id.EkoZip, 1f, 0.7f);
             return go;
@@ -119,6 +118,7 @@ namespace NixAndEko.Combat
 
             float dt = Time.unscaledDeltaTime;
             _age += dt;
+            _sr.sprite = EkoArt.At(Time.unscaledTime * 1.6f);
 
             if (_chase)
             {
@@ -129,7 +129,6 @@ namespace NixAndEko.Combat
                 // t=1 regardless of how far it started, and a moving target still gets hit exactly.
                 Vector3 baseP = Vector3.Lerp(_from, goal, ce);
                 transform.position = baseP + CurveOffset(_from, goal, ct);
-                transform.localScale = Vector3.one * (0.45f + 0.1f * Mathf.Sin(Time.unscaledTime * 20f));
 
                 if (ct >= 1f) Arrive(goal);
                 return;
@@ -140,7 +139,6 @@ namespace NixAndEko.Combat
             float e = t * t * (3f - 2f * t);
             Vector3 basePos = Vector3.Lerp(_from, _to, e);
             transform.position = basePos + CurveOffset(_from, _to, t);
-            transform.localScale = Vector3.one * Mathf.Lerp(0.35f, 0.6f, Mathf.Sin(t * Mathf.PI));
 
             if (t >= 1f) Arrive(_to);
         }

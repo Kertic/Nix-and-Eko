@@ -27,7 +27,7 @@ namespace NixAndEko.Player
         [Tooltip("Streak length / thickness, as a multiple of the 4px particle quad.")]
         public float length = 2.2f;
         public float thickness = 0.1f;
-        public Color color = new Color(1f, 1f, 1f, 0.8f);
+        public Color color = NixAndEko.Art.Glowroot.Alpha(NixAndEko.Art.Glowroot.Mist[4], 0.8f);
 
         float _accum;
 

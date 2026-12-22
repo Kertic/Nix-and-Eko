@@ -1,3 +1,4 @@
+using NixAndEko.Art;
 using NixAndEko.Combat;
 using UnityEngine;
 using UnityEngine.Events;
@@ -21,8 +22,6 @@ namespace NixAndEko.Environment
 
         [Header("Visuals")]
         public SpriteRenderer targetRenderer;
-        public Color offColor = new Color(0.7f, 0.3f, 0.3f);
-        public Color onColor = new Color(0.4f, 0.9f, 0.5f);
 
         [Header("Events")]
         public UnityEvent onActivated;
@@ -54,8 +53,9 @@ namespace NixAndEko.Environment
 
         void Refresh()
         {
-            if (targetRenderer != null)
-                targetRenderer.color = IsOn ? onColor : offColor;
+            if (targetRenderer == null) return;
+            targetRenderer.sprite = IronwoodTiles.Switch(IsOn);
+            targetRenderer.color = Color.white;
         }
     }
 }

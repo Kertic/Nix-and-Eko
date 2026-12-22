@@ -30,9 +30,10 @@ namespace NixAndEko.Environment
         public bool freezeTimeScale = true;
 
         [Header("Style")]
-        public Color backdropTint = new Color(0f, 0f, 0f, 0.65f);
-        public Color panelTint    = new Color(0.05f, 0.07f, 0.12f, 0.96f);
-        public Color accent       = new Color(0.85f, 0.9f, 1f, 1f);
+        public Color backdropTint = NixAndEko.Art.Glowroot.Alpha(NixAndEko.Art.Glowroot.Void[0], 0.7f);
+        public Color panelTint    = NixAndEko.Art.Glowroot.Void[1];
+        public Color panelBorder  = NixAndEko.Art.Glowroot.Void[3];
+        public Color accent       = NixAndEko.Art.Glowroot.Sand[4];
 
         const string OverridesKey = "NixEko.InputOverrides.v1";
 
@@ -312,6 +313,8 @@ namespace NixAndEko.Environment
             float h = Mathf.Min(560f, Screen.height * 0.8f);
             var panel = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
 
+            GUI.color = panelBorder;
+            GUI.DrawTexture(new Rect(panel.x - 3f, panel.y - 3f, panel.width + 6f, panel.height + 6f), Texture2D.whiteTexture);
             GUI.color = panelTint;
             GUI.DrawTexture(panel, Texture2D.whiteTexture);
             GUI.color = Color.white;
@@ -442,7 +445,7 @@ namespace NixAndEko.Environment
             GUILayout.Label("ABILITIES", title, GUILayout.Height(30f));
 
             var hint = new GUIStyle(GUI.skin.label) { fontSize = 12, alignment = TextAnchor.MiddleCenter, wordWrap = true };
-            hint.normal.textColor = new Color(0.8f, 0.85f, 0.95f, 0.9f);
+            hint.normal.textColor = NixAndEko.Art.Glowroot.Mist[3];
             GUILayout.Label("Toggle unlocks for playtesting. Changes take effect immediately.", hint);
             GUILayout.Space(10f);
 
@@ -485,7 +488,7 @@ namespace NixAndEko.Environment
             if (IsRebinding)
             {
                 var wait = new GUIStyle(GUI.skin.label) { fontSize = 14, alignment = TextAnchor.MiddleCenter, wordWrap = true };
-                wait.normal.textColor = new Color(1f, 0.85f, 0.4f);
+                wait.normal.textColor = NixAndEko.Art.Glowroot.Ember[1];
                 GUILayout.Space(10f);
                 GUILayout.Label($"Press any input to bind for '{_rebindingAction.name}'…\n(Escape cancels)", wait);
                 if (BigFocusable("Cancel Rebind")) CancelRebindIfActive();
@@ -519,7 +522,7 @@ namespace NixAndEko.Environment
         void DrawActionRow(InputAction action, ControllerKind kind)
         {
             var label = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold };
-            label.normal.textColor = new Color(0.9f, 0.95f, 1f);
+            label.normal.textColor = NixAndEko.Art.Glowroot.Sand[4];
 
             GUILayout.Space(4f);
             GUILayout.Label(action.name, label);

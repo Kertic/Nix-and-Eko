@@ -12,12 +12,12 @@ namespace NixAndEko.Combat
     public class EnemyHealthBar : MonoBehaviour
     {
         [Header("Placement")]
-        public Vector2 offset = new Vector2(0f, 0.8f);
+        public Vector2 offset = new Vector2(0f, 0.95f);
         public int widthPixels = 20;
         public int thicknessPixels = 3;
 
-        public Color backColor = new Color(0f, 0f, 0f, 0.85f);
-        public Color fillColor = new Color(0.85f, 0.22f, 0.22f, 1f);
+        public Color backColor = NixAndEko.Art.Glowroot.Void[1];
+        public Color fillColor = NixAndEko.Art.Glowroot.Bloom[3];
 
         SpriteRenderer _back, _fill;
         Transform _fillT;
