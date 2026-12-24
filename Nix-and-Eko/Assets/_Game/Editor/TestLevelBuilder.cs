@@ -190,9 +190,9 @@ namespace NixAndEko.EditorTools
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(
                 UnityEngine.SceneManagement.SceneManager.GetActiveScene());
             Debug.Log("[Builder] Built '" + level.name + "' (" + level.blocks.Count + " blocks). Press Play.\n" +
-                      "Keyboard: A/D move, Space jump, C crouch (C+Space drops through white platforms). " +
+                      "Keyboard: A/D move, Space jump, C crouch (C+Space drops through white platforms), hold W to glide. " +
                       "Mouse aims. LMB = Nix Bow (fire / walk over your arrow to reclaim it), RMB = Nix Melee, Q = Eko.\n" +
-                      "Gamepad (PS5 labels): left stick or d-pad move, X jump, Circle crouch. Right stick aims. " +
+                      "Gamepad (PS5 labels): left stick or d-pad move, X jump, down crouch (down+X drops through), Circle roll, hold L2 to glide. Right stick aims. " +
                       "R2 = Nix Bow, R1 = Nix Melee (3-hit combo with an arrow, roll without), L1 = Eko.\n" +
                       "L1 plants Eko where Nix stands and hands you control of it — Nix ghosts (crouched, " +
                       "translucent, intangible, frozen) while you drive Eko. Aim Eko with the right stick / " +

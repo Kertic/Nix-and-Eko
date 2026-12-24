@@ -351,6 +351,17 @@
                 },
                 {
                     "name": "",
+                    "id": "6e0d2b71-94c5-4f3a-8a1e-c27b5d90f146",
+                    "path": "<Keyboard>/w",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": ";Keyboard&Mouse",
+                    "action": "Glide",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
                     "id": "b7c04f3e-2a68-4d51-9c3b-8e5a1d072f64",
                     "path": "<Gamepad>/leftShoulder",
                     "interactions": "",
@@ -572,7 +583,18 @@
                 {
                     "name": "",
                     "id": "4f4649ac-64a8-4a73-af11-b3faef356a4d",
-                    "path": "<Gamepad>/buttonEast",
+                    "path": "<Gamepad>/leftStick/down",
+                    "interactions": "",
+                    "processors": "AxisDeadzone(min=0.6,max=1)",
+                    "groups": "Gamepad",
+                    "action": "Crouch",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "a83f1c5e-2d07-4b96-b5e4-71c90d6e3f28",
+                    "path": "<Gamepad>/dpad/down",
                     "interactions": "",
                     "processors": "",
                     "groups": "Gamepad",
