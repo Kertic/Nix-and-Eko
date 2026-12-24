@@ -385,6 +385,15 @@ namespace NixAndEko.Combat
             Stick(other.transform);
         }
 
+        /// <summary>Pop every blue arrow still in the world. Eko only ever has one shot out: loosing
+        /// a new one ends the ones before it (see <see cref="Eko.Loose"/>).</summary>
+        public static void ClearBlueArrows()
+        {
+            // Destroy is deferred to the end of the frame, so the list doesn't change under us.
+            foreach (Arrow a in Active)
+                if (a != null && a.blue) a.BeamPop();
+        }
+
         /// <summary>Visual + audio for a beam-mode arrow ending its flight. A short blue burst
         /// in place of the "thunk-and-stick" a normal arrow does.</summary>
         void BeamPop()

@@ -66,9 +66,9 @@ namespace NixAndEko.Util
                     : bow.FiresBlueNext
                         ? (bow.HasNormalArrow ? "Bow: blue arrow ready (normal held too)" : "Bow: blue arrow ready")
                         : "Bow: ready", style);
-            GUILayout.Label("Keyboard: A/D move  Space jump  C crouch", style);
+            GUILayout.Label("Keyboard: A/D move  Space jump  C crouch  W glide", style);
             GUILayout.Label("  Mouse aims. LMB = Nix Bow, RMB = Nix Melee, Q = Eko", style);
-            GUILayout.Label("Gamepad: stick/d-pad move  X jump  O crouch", style);
+            GUILayout.Label("Gamepad: stick/d-pad move  X jump  down crouch  O roll  L2 glide", style);
             GUILayout.Label("  Right stick aims. R2 = Nix Bow, R1 = Nix Melee, L1 = Eko", style);
             GUILayout.Label("Eko rides Nix's arrow. Bright blue = normal, pale = spectral.", style);
             GUILayout.Label("  L1 tap (once/airtime): Eko appears at arrow, THROWS a tether.", style);

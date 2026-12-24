@@ -9,7 +9,7 @@ namespace NixAndEko.Art
 
     /// <summary>
     /// The colours one biome is painted from, by role. The painters (<see cref="ForestBackdrop"/>,
-    /// <see cref="LeafFall"/>) only ever ask for a role, so a new biome is a new entry here and no
+    /// <see cref="ForestTiles"/>, <see cref="LeafFall"/>) only ever ask for a role, so a new biome is a new entry here and no
     /// new drawing code: add a <see cref="BiomeId"/>, then a palette built from
     /// <see cref="Glowroot"/> ramps. All ramps run dark to light.
     /// </summary>
@@ -17,15 +17,17 @@ namespace NixAndEko.Art
     {
         /// <summary>Sky bands, screen edge to light source. Any length.</summary>
         public Color32[] sky;
-        /// <summary>Five steps. Falling leaves, the mid and near crowns, and their lit edges.</summary>
+        /// <summary>Five steps. Falling leaves, ground cover, the mid and near crowns, and their lit edges.</summary>
         public Color32[] foliage;
+        /// <summary>Solid ground. The first three steps, darkest deepest in; the fourth rims rock faces.</summary>
+        public Color32[] earth;
 
         /// <summary>Tree silhouettes, each layer nearer the sky's colour the further off it is.</summary>
         public Color32 farTrunk, midTrunk, nearTrunk;
         public Color32 farCrown, farCrownLit;
         /// <summary>The 1 px lit edge on mid and near trunks.</summary>
         public Color32 rim;
-        /// <summary>Three steps of glowing sap in the bark, or null for plain trunks.</summary>
+        /// <summary>Three steps of glowing sap in bark, beams and roots, or null for none.</summary>
         public Color32[] veins;
 
         /// <summary>Dithered over the feet of the mid trees.</summary>
@@ -40,7 +42,7 @@ namespace NixAndEko.Art
             [BiomeId.Ironwood] = new BiomePalette
             {
                 sky = new[] { Void[2], Void[3], Mist[0], Mist[1], Mist[2], Mist[3] },
-                foliage = Blood,
+                foliage = Blood, earth = Soil,
                 farTrunk = Stone[1], midTrunk = Stone[0], nearTrunk = Void[1],
                 farCrown = Sand[0], farCrownLit = Soil[2],
                 rim = Stone[2], veins = new[] { Blood[1], Blood[2], Blood[3] },
@@ -49,7 +51,7 @@ namespace NixAndEko.Art
             [BiomeId.Glade] = new BiomePalette
             {
                 sky = new[] { Void[2], Void[3], Mist[0], Mist[1], Mist[2], Mist[3] },
-                foliage = Moss,
+                foliage = Moss, earth = Soil,
                 farTrunk = Mist[1], midTrunk = Mist[0], nearTrunk = Void[3],
                 farCrown = Mist[1], farCrownLit = Mist[2],
                 rim = Mist[2],
@@ -58,7 +60,7 @@ namespace NixAndEko.Art
             [BiomeId.Emberroot] = new BiomePalette
             {
                 sky = new[] { Void[2], Clay[0], Clay[1], Clay[2], Clay[3], Clay[4] },
-                foliage = Clay,
+                foliage = Clay, earth = Stone,
                 farTrunk = Clay[1], midTrunk = Clay[0], nearTrunk = Soil[0],
                 farCrown = Clay[1], farCrownLit = Clay[2],
                 rim = Clay[2],
@@ -67,7 +69,7 @@ namespace NixAndEko.Art
             [BiomeId.Tidehollow] = new BiomePalette
             {
                 sky = new[] { Void[1], Void[2], Tide[0], Tide[1], Tide[2], Tide[3] },
-                foliage = Tide,
+                foliage = Tide, earth = Stone,
                 farTrunk = Tide[1], midTrunk = Tide[0], nearTrunk = Void[2],
                 farCrown = Tide[1], farCrownLit = Tide[2],
                 rim = Tide[2],
@@ -76,7 +78,7 @@ namespace NixAndEko.Art
             [BiomeId.Bloomrot] = new BiomePalette
             {
                 sky = new[] { Void[2], Bloom[0], Bloom[1], Bloom[2], Bloom[3], Bloom[4] },
-                foliage = Bloom,
+                foliage = Bloom, earth = Soil,
                 farTrunk = Bloom[1], midTrunk = Bloom[0], nearTrunk = Void[2],
                 farCrown = Bloom[1], farCrownLit = Bloom[2],
                 rim = Bloom[2],

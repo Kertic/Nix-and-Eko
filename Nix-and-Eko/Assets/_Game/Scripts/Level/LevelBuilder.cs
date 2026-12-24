@@ -8,8 +8,8 @@ using UnityEngine;
 namespace NixAndEko.Level
 {
     /// <summary>
-    /// Turns a <see cref="LevelData"/> asset into live GameObjects, styled as the
-    /// Ironwood: dark earth under blood-red leaf litter, floating turf, ember-tipped thorns, brick
+    /// Turns a <see cref="LevelData"/> asset into live GameObjects, painted from
+    /// the level's biome: dark earth under leaf litter, floating turf, ember-tipped thorns, brick
     /// gates and cracked crystal. Used by the level editor to preview edits and by
     /// <see cref="LevelLoader"/> at runtime, so what you author is exactly what you play.
     /// </summary>
@@ -17,19 +17,27 @@ namespace NixAndEko.Level
     {
         public const string GeometryRootName = "Level Geometry";
 
+        /// <summary>Palette of the level currently being built.</summary>
+        static BiomeId _biome;
+
         /// <summary>Rebuild every block of <paramref name="data"/> under a fresh child of <paramref name="parent"/>.</summary>
         public static Transform Build(LevelData data, Transform parent, int groundLayer)
         {
             if (data == null) return null;
+            _biome = data.biome;
 
             var rootGo = new GameObject(GeometryRootName);
             rootGo.transform.SetParent(parent, false);
             Transform root = rootGo.transform;
 
-            // Every block is painted knowing where the solid ground around it is.
+            // Every block is painted knowing which blocks are around it.
             GroundMap.Clear();
             foreach (var b in data.blocks)
-                if (b.type == BlockType.Ground) GroundMap.Add(new Rect(b.position - b.size / 2, b.size));
+            {
+                var area = new Rect(b.position - b.size / 2, b.size);
+                if (b.type == BlockType.Ground) GroundMap.Add(area);
+                else if (b.type == BlockType.OneWay) GroundMap.AddTurf(area);
+            }
 
             // Gates are created first so switches can wire themselves to them by link id.
             var gatesByLink = new Dictionary<int, List<Gate>>();
@@ -83,6 +91,7 @@ namespace NixAndEko.Level
 
             var ps = go.AddComponent<ProceduralSprite>();
             ps.shape = shape;
+            ps.biome = _biome;
             ps.seed = seed;
             ps.tiledSize = size;
             ps.Rebuild();
@@ -104,6 +113,7 @@ namespace NixAndEko.Level
 
             var ps = cap.AddComponent<ProceduralSprite>();
             ps.shape = ProceduralSprite.Shape.GrassCap;
+            ps.biome = _biome;
             ps.seed = seed;
             ps.tiledSize = new Vector2(size.x, 0.5f);
             ps.Rebuild();
