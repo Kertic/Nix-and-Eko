@@ -192,6 +192,8 @@ namespace NixAndEko.Combat
                 return null;
             }
 
+            Arrow.ClearBlueArrows();   // one Eko shot at a time: the new one replaces any still flying
+
             HasLoosed = true;
             Quaternion rot = Quaternion.FromToRotation(Vector3.right, AimDirection);
             Arrow arrow = Instantiate(arrowPrefab, transform.position, rot);

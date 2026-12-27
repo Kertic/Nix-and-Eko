@@ -38,8 +38,33 @@ namespace NixAndEko.Level
         public Vector2 sceneSpawn = new Vector2(0f, 2f);
         [Tooltip("Falling below this Y respawns the player. Scene-first mode only.")]
         public float sceneKillY = -80f;
-        [Tooltip("Background palette. Scene-first mode only; a LevelData asset brings its own.")]
+        [Tooltip("Palette for the ground and background. Scene-first mode only; a LevelData asset brings its own.")]
         public BiomeId sceneBiome;
+
+        /// <summary>The palette blocks placed straight into the open scene should use.</summary>
+        public static BiomeId SceneBiome
+        {
+            get
+            {
+                var loader = FindAnyObjectByType<LevelLoader>();
+                return loader != null ? loader.sceneBiome : BiomeId.Ironwood;
+            }
+        }
+
+#if UNITY_EDITOR
+        /// <summary>Repaint placed blocks when the biome is changed in the Inspector. Deferred, because
+        /// Unity forbids setting sprites during OnValidate.</summary>
+        void OnValidate()
+        {
+            if (Application.isPlaying) return;
+            UnityEditor.EditorApplication.delayCall += () =>
+            {
+                if (this == null || Application.isPlaying) return;
+                foreach (var b in FindObjectsByType<LevelBlockObject>(FindObjectsSortMode.None)) b.RebuildVisual();
+                foreach (var g in FindObjectsByType<BlockGroup>(FindObjectsSortMode.None)) g.RebuildFromChildren();
+            };
+        }
+#endif
 
         void Start()
         {

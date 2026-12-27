@@ -5,21 +5,27 @@ namespace NixAndEko.Art
 {
     /// <summary>
     /// Everything on the gameplay plane, painted per block at its real size rather than tiled:
-    /// blood-leaf litter over soil, floating turf, hewn ironwood lifts, brick gates, crystal and
-    /// thorns. Red always means ironwood, so hazards are tipped in ember and anything the player
-    /// can use carries a spark of spirit light.
+    /// leaf litter over earth, floating turf, hewn wooden lifts, brick gates, crystal and thorns.
+    /// Terrain takes its colours from the <see cref="BiomePalette"/>. Things that mean something do
+    /// not: hazards are always tipped in ember, and anything the player can use always carries a
+    /// spark of spirit light, so they read the same in every biome.
     /// </summary>
-    public static class IronwoodTiles
+    public static class ForestTiles
     {
         const int Blade = 8;      // room above a surface for litter to stand up in
 
         static float N(int x, int y, int seed) => Util.PixelArt.Noise(x, y, seed);
 
         // ------------------------------------------------------------------ earth
-        /// <summary>Soil body: lightest near its surfaces, flat dark by 18 px in, threaded with sap roots.</summary>
-        public static Sprite Earth(Vector2 centre, Vector2 size)
+        const int Tile = 16;      // shading stops one tile in, so a surrounded tile is plain solid
+        const int Face = 7;       // how deep a rock face reaches into an exposed side
+
+        /// <summary>Earth body, painted from what surrounds it: soil under open air, a rock face on each
+        /// open side, flat dark wherever a full tile of ground covers it, and roots where there is sap.
+        /// Everything is keyed to world position, so a mass looks the same however it is cut into blocks.</summary>
+        public static Sprite Earth(BiomePalette p, Vector2 centre, Vector2 size)
         {
-            const int pad = 20;
+            const int pad = GroundMap.Reach;
             int w = GroundMap.Px(size.x), h = GroundMap.Px(size.y);
             int left = GroundMap.Px(centre.x - size.x / 2), top = GroundMap.Px(centre.y + size.y / 2);
             int W = w + pad * 2, H = h + pad * 2;
@@ -31,17 +37,43 @@ namespace NixAndEko.Art
             for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
-                int gx = left + x, gy = top - y, d = dist[(y + pad) * W + x + pad] - 1;
+                int gx = left + x, gy = top - y, d = dist[(y + pad) * W + x + pad];
                 float n = N(Mathf.FloorToInt(gx / 4f), Mathf.FloorToInt(gy / 3f), 11);
                 Color32 k = Void[1];
-                if (d < 11 || (d < 18 && n > .25f)) k = Soil[0];
-                if (d < 11 && n > .45f) k = Soil[1];
-                if (d < 7 && n > .72f) k = Soil[2];
+                if (d <= 11 || (d <= Tile && n > .25f)) k = p.earth[0];
+                if (d <= 11 && n > .45f) k = p.earth[1];
+                if (d <= 7 && n > .72f) k = p.earth[2];
                 c.Set(x, y, k);
             }
-            Stones(c, left, top, dist, W, pad);
-            Roots(c, left, top, solid, W, pad);
+            Stones(c, p.earth, left, top, dist, W, pad);
+            if (p.veins != null) Roots(c, p.veins, left, top, solid, W, H, pad);
+            Walls(c, p.earth, left, top, solid, W, pad);
             return c.ToSprite(w / 2f, h / 2f);
+        }
+
+        /// <summary>Rock face on every side that meets open air: stacked slabs with a lit rim, dark
+        /// seams and chipped corners.</summary>
+        static void Walls(PixelCanvas c, Color32[] earth, int left, int top, bool[] solid, int W, int pad)
+        {
+            for (int y = 0; y < c.H; y++)
+            for (int x = 0; x < c.W; x++)
+            {
+                int i = (y + pad) * W + x + pad, s = 1, side = 0;
+                for (; s <= Face; s++)
+                {
+                    if (!solid[i - s]) { side = -1; break; }
+                    if (!solid[i + s]) { side = 1; break; }
+                }
+                if (side == 0) continue;
+                // Slabs come in pairs of uneven height, 13 px to the pair.
+                int gy = top - y, pair = Mathf.FloorToInt(gy / 13f), at = gy - pair * 13;
+                int split = 5 + (int)(N(pair, side, 61) * 4), slab = pair * 2 + (at < split ? 0 : 1);
+                int deep = 4 + (int)(N(slab, side, 62) * (Face - 3));
+                if (s > deep) continue;
+                bool seam = at == 0 || at == split, lit = N(slab, side, 63) > .35f;
+                if (seam) { c.Set(x, y, s == 1 && solid[i - W] && solid[i + W] ? default : earth[0]); continue; }
+                c.Set(x, y, s == 1 ? earth[lit ? 3 : 2] : s == deep ? earth[0] : s <= deep / 2 ? earth[2] : earth[1]);
+            }
         }
 
         /// <summary>Steps to open air. Undersides count triple, so ceilings get a thin lit lip only.</summary>
@@ -67,67 +99,92 @@ namespace NixAndEko.Art
             return d;
         }
 
-        static void Stones(PixelCanvas c, int left, int top, int[] dist, int W, int pad)
+        static void Stones(PixelCanvas c, Color32[] earth, int left, int top, int[] dist, int W, int pad)
         {
-            for (int cy = Mathf.FloorToInt((top - c.H) / 22f); cy <= top / 22 + 1; cy++)
-            for (int cx = Mathf.FloorToInt(left / 34f); cx <= (left + c.W) / 34 + 1; cx++)
+            for (int cy = Mathf.FloorToInt((top - c.H) / 22f) - 1; cy <= Mathf.FloorToInt(top / 22f) + 1; cy++)
+            for (int cx = Mathf.FloorToInt(left / 34f) - 1; cx <= Mathf.FloorToInt((left + c.W) / 34f) + 1; cx++)
             {
                 if (N(cx, cy, 5) < .35f) continue;
-                int x = cx * 34 + (int)(N(cx, cy, 6) * 26) - left, y = top - (cy * 22 + (int)(N(cx, cy, 7) * 16));
+                int x0 = cx * 34 + (int)(N(cx, cy, 6) * 26) - left, y0 = top - (cy * 22 + (int)(N(cx, cy, 7) * 16));
                 int len = 3 + (int)(N(cx, cy, 8) * 3);
-                if (x < 2 || y < 5 || x + len > c.W - 2 || y > c.H - 4) continue;
-                c.Rect(x, y, len, 2, Soil[1]);
-                if (dist[(y + pad) * W + x + pad] < 15) c.Rect(x, y, len - 1, 1, Soil[2]);
+                for (int y = y0; y < y0 + 2; y++)
+                for (int x = x0; x < x0 + len; x++)
+                {
+                    // Pebbles belong to the shaded band; past it the earth is plain solid.
+                    if (c.In(x, y) && dist[(y + pad) * W + x + pad] <= Tile - 2)
+                        c.Set(x, y, y == y0 && x < x0 + len - 1 ? earth[2] : earth[1]);
+                }
             }
         }
 
-        static void Roots(PixelCanvas c, int left, int top, bool[] solid, int W, int pad)
+        /// <summary>Sap roots hanging from open surfaces, including ones that start in a block above or beside.</summary>
+        static void Roots(PixelCanvas c, Color32[] sap, int left, int top, bool[] solid, int W, int H, int pad)
         {
-            for (int x0 = 0; x0 < c.W; x0++)
+            for (int row = 1; row < H; row++)
+            for (int col = 0; col < W; col++)
             {
-                int gx = left + x0;
-                if (N(gx, top, 21) < .975f || solid[(pad - 1) * W + x0 + pad]) continue;
-                float x = x0, y = 3, a = Mathf.PI / 2 + (N(gx, 1, 22) - .5f) * 1.4f;
+                if (!solid[row * W + col] || solid[(row - 1) * W + col]) continue;
+                int gx = left + col - pad, gy = top - (row - pad);
+                if (N(gx, gy, 21) < .975f) continue;
+                float x = col - pad, y = row - pad + 3, a = Mathf.PI / 2 + (N(gx, 1, 22) - .5f) * 1.4f;
                 int len = 14 + (int)(N(gx, 2, 22) * 20);
                 for (int j = 0; j < len; j++)
                 {
-                    if (c.In((int)x, (int)y)) c.Set((int)x, (int)y, j % 7 < 4 ? Blood[2] : Blood[1]);
+                    int px = Mathf.FloorToInt(x), py = Mathf.FloorToInt(y);
+                    if (c.In(px, py)) c.Set(px, py, j % 7 < 4 ? sap[1] : sap[0]);
                     x += Mathf.Cos(a); y += Mathf.Sin(a); a += (N(gx, j, 23) - .5f) * .7f;
                 }
             }
         }
 
-        /// <summary>Leaf litter along the exposed top edge. The object sits on the edge itself.</summary>
-        public static Sprite Litter(Vector2 edge, float width)
+        /// <summary>The biome's ground cover, only where there is air above, hanging lower over open
+        /// corners. The object sits on the top edge itself.</summary>
+        public static Sprite Litter(BiomePalette p, Vector2 edge, float width)
         {
-            int w = GroundMap.Px(width), left = GroundMap.Px(edge.x - width / 2), top = GroundMap.Px(edge.y);
-            bool[] above = GroundMap.Window(left, top + 1, w, 1);
-            var c = new PixelCanvas(w, Blade + 9);
-            for (int x = 0; x < w; x++) if (!above[x]) Cover(c, x, Blade, left + x, top, 9);
-            return c.ToSprite(w / 2f, Blade);
+            const int m = 3;
+            int w = GroundMap.Px(width), left = GroundMap.Px(edge.x - width / 2), top = GroundMap.Px(edge.y), W = w + m * 2;
+            bool[] map = GroundMap.Window(left - m, top + 1, W, 2);      // the row above, then the top row
+            for (int x = 0; x < w; x++) map[W + m + x] = true;
+            var c = new PixelCanvas(w + 2, Blade + 12);                  // a spare column each side for leaning blades
+            for (int x = 0; x < w; x++)
+            {
+                if (map[m + x]) continue;
+                int hang = 0;
+                for (int j = 1; j <= m; j++) if (!map[W + m + x - j] || !map[W + m + x + j]) { hang = m + 1 - j; break; }
+                Cover(c, p.foliage, x + 1, Blade, left + x, top, 12, hang);
+            }
+            return c.ToSprite(w / 2f + 1, Blade);
         }
 
         /// <summary>One column of cover: 1 px highlight, 2 px mid, then drips, with blades standing on it.</summary>
-        static void Cover(PixelCanvas c, int x, int y, int gx, int gy, int maxDrop)
+        static void Cover(PixelCanvas c, Color32[] leaf, int x, int y, int gx, int gy, int maxDrop, int hang = 0)
         {
-            int drop = Mathf.Min(maxDrop, 3 + Mathf.Max(0, (int)(2.5f + 2 * Mathf.Sin(gx / 2.3f) + N(gx, gy, 31) * 2.5f)));
-            for (int j = 0; j < drop; j++) c.Set(x, y + j, j == 0 ? Blood[3] : j < 3 ? Blood[2] : Blood[1]);
-            if (N(gx / 2, gy, 32) < .3f) c.Set(x, y, Blood[4]);
+            int drop = Mathf.Min(maxDrop, 3 + Mathf.Max(0, (int)(2.5f + 2 * Mathf.Sin(gx / 2.3f) + N(gx, gy, 31) * 2.5f)) + hang);
+            for (int j = 0; j < drop; j++) c.Set(x, y + j, j == 0 ? leaf[3] : j < 3 ? leaf[2] : leaf[1]);
+            if (N(gx / 2, gy, 32) < .3f) c.Set(x, y, leaf[4]);
             if (N(gx, gy, 33) > .3f) return;
             int tall = 2 + (int)(N(gx, gy, 34) * 4), lean = (int)(N(gx, gy, 35) * 3) - 1;
-            for (int j = 1; j <= tall; j++) c.Set(x + (j > tall * .6f ? lean : 0), y - j, j < tall ? Blood[1] : Blood[2]);
+            for (int j = 1; j <= tall; j++) c.Set(x + (j > tall * .6f ? lean : 0), y - j, j < tall ? leaf[1] : leaf[2]);
         }
 
         // ------------------------------------------------------------------ platforms
-        /// <summary>Floating turf you can jump up through: ragged underside, litter on top.</summary>
-        public static Sprite Turf(Vector2 centre, Vector2 size)
+        /// <summary>Floating turf you can jump up through: ragged underside, litter on top. Its ends taper
+        /// in open air, and run straight on into touching turf or ground.</summary>
+        public static Sprite Turf(BiomePalette p, Vector2 centre, Vector2 size)
         {
             int w = GroundMap.Px(size.x), left = GroundMap.Px(centre.x - size.x / 2), top = GroundMap.Px(centre.y + size.y / 2);
             var c = new PixelCanvas(w, Blade + 17);
             var deep = new int[w];
+            bool[] above = GroundMap.Window(left, top + 1, w, 1);
+            var run = GroundMap.TurfRun(left, left + w, top);
+            int span = run.right - run.left;
+            if (run.leftHeld) run.left -= span;
+            if (run.rightHeld) run.right += span;
+            float half = (run.right - run.left) / 2f;
+            bool held = run.leftHeld && run.rightHeld;
             for (int x = 0; x < w; x++)
             {
-                float u = (x + .5f - w / 2f) / (w / 2f);
+                float u = held ? 0 : (left + x + .5f - run.left - half) / half;
                 deep[x] = (int)(5 + 9 * Mathf.Sqrt(Mathf.Max(0, 1 - u * u)) + 2 * Mathf.Sin((left + x) / 3.1f));
             }
             for (int x = 0; x < w; x++)
@@ -135,21 +192,21 @@ namespace NixAndEko.Art
                 for (int y = 0; y < deep[x]; y++)
                 {
                     float n = N((left + x) >> 2, (top - y) / 3, 41);
-                    c.Set(x, Blade + y, n > .72f ? Soil[2] : n > .45f ? Soil[1] : Soil[0]);
+                    c.Set(x, Blade + y, n > .72f ? p.earth[2] : n > .45f ? p.earth[1] : p.earth[0]);
                 }
-                Cover(c, x, Blade, left + x, top, Mathf.Max(3, deep[x] - 2));
+                if (!above[x]) Cover(c, p.foliage, x, Blade, left + x, top, Mathf.Max(3, deep[x] - 2));
             }
             return c.ToSprite(w / 2f, Blade + size.y * PPU / 2f);
         }
 
-        /// <summary>A hewn ironwood beam that travels: flat-ended, sap-veined, lit studs at both ends.</summary>
-        public static Sprite Lift(Vector2 size, int seed)
+        /// <summary>A hewn beam that travels: flat-ended, veined where there is sap, lit studs at both ends.</summary>
+        public static Sprite Lift(BiomePalette p, Vector2 size, int seed)
         {
             int w = GroundMap.Px(size.x), h = Mathf.Max(8, GroundMap.Px(size.y));
             var c = new PixelCanvas(w, h);
             c.Rect(0, 0, w, h, Stone[0]);
             c.Rect(0, h - 2, w, 2, Void[1]);
-            Veins(c, 2, w - 2, 2, h - 3, seed);
+            if (p.veins != null) Veins(c, p.veins, 2, w - 2, 2, h - 3, seed);
             c.Rect(0, 0, w, 1, Stone[3]); c.Rect(0, 1, w, 1, Stone[1]);
             foreach (int x in new[] { 0, w - 6 })
             {
@@ -159,7 +216,7 @@ namespace NixAndEko.Art
             return c.ToSprite(w / 2f, GroundMap.Px(size.y) / 2f);
         }
 
-        static void Veins(PixelCanvas c, int x0, int x1, int y0, int y1, int seed)
+        static void Veins(PixelCanvas c, Color32[] sap, int x0, int x1, int y0, int y1, int seed)
         {
             for (int v = 0; v < 2; v++)
             for (int x = x0; x < x1; x++)
@@ -167,7 +224,7 @@ namespace NixAndEko.Art
                 if (N(x / 9, v, seed) < .3f) continue;
                 float mid = (y0 + y1) / 2f, amp = (y1 - y0) / 2f;
                 int y = Mathf.RoundToInt(mid + amp * Mathf.Sin(x / 9f + v * 2.6f + seed));
-                c.Set(x, y, Mathf.Sin(x / 14f + v) > .4f ? Blood[3] : Blood[2]);
+                c.Set(x, y, Mathf.Sin(x / 14f + v) > .4f ? sap[2] : sap[1]);
             }
         }
 

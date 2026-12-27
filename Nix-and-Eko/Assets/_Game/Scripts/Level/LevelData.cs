@@ -72,7 +72,7 @@ namespace NixAndEko.Level
         public Vector2 playerSpawn = new Vector2(-20f, 2f);
         [Tooltip("Falling below this Y respawns the player.")]
         public float killY = -40f;
-        [Tooltip("Palette the background is painted from.")]
+        [Tooltip("Palette the ground and background are painted from.")]
         public NixAndEko.Art.BiomeId biome;
         public List<LevelBlock> blocks = new List<LevelBlock>();
 
