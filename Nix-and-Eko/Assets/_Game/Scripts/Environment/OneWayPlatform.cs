@@ -153,7 +153,10 @@ namespace NixAndEko.Environment
         {
             Bounds b = p.Col.bounds;
             Vector2 feet = new Vector2(b.center.x, b.min.y);
-            var hits = Physics2D.OverlapBoxAll(feet, new Vector2(b.size.x * 0.9f, 0.2f), 0f);
+            // Reach at least as far as the player's own ground probe: she can come to rest a little
+            // above the surface, and anything she can stand on she must be able to drop through.
+            float reach = Mathf.Max(0.2f, p.groundProbe * 3f + 0.02f);
+            var hits = Physics2D.OverlapBoxAll(feet, new Vector2(b.size.x * 0.92f, reach), 0f);
             foreach (var h in hits)
             {
                 var owp = h.GetComponent<OneWayPlatform>();

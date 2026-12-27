@@ -703,6 +703,7 @@ namespace NixAndEko.Environment
         static readonly Dictionary<string, string> GamepadNames = new()
         {
             { "leftStick",       "L Stick" },
+            { "leftStick/down",  "L Stick ↓" },
             { "rightStick",      "R Stick" },
             { "dpad",            "D-Pad" },
             { "dpad/up",         "D-Pad ↑" },

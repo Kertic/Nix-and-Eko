@@ -87,9 +87,10 @@ namespace NixAndEko.Player
         /// <summary>The frame the Dodge button (Circle / LeftShift) went down — dedicated roll.</summary>
         public bool DodgePressed { get; private set; }
 
-        /// <summary>True while the glide trigger (L2) is held.</summary>
+        /// <summary>True while Glide (L2 / W) is held.</summary>
         public bool GlideHeld { get; private set; }
 
+        /// <summary>True while Crouch (left stick or d-pad down / C) is held.</summary>
         public bool CrouchHeld { get; private set; }
         public bool InteractPressed { get; private set; }
 
@@ -189,7 +190,9 @@ namespace NixAndEko.Player
 
             UpdateAim();
 
-            CrouchHeld = _crouch != null && _crouch.IsPressed();
+            // Read the value rather than IsPressed(): only the value honours the stick binding's
+            // deadzone, which is what keeps running at a downward angle from crouching.
+            CrouchHeld = _crouch != null && _crouch.ReadValue<float>() >= (CrouchHeld ? 0.3f : 0.5f);
             InteractPressed = _interact != null && _interact.WasPressedThisFrame();
             MapPressed = _map != null && _map.WasPressedThisFrame();
             PausePressed = _pause != null && _pause.WasPressedThisFrame();
